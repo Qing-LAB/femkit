@@ -338,7 +338,15 @@ has not given yet; such an item is built only after it.
         `geometry.md` § 5.1);
     - the geometry's own decision: groups that share a piece handled by
       one fact, one declaration and two checks, each with one home
-      (`geometry.md` § 5.1).
+      (`geometry.md` § 5.1);
+    - the models' own decisions:
+      - the store's one lock around the netCDF-C library, in a process
+        with several threads, the crash it guards against not measured
+        (`models.md` § 3.3). ADR 0025 decision 6 holds the lock, without
+        its reason;
+      - a formulation cut into a family and a step kind (`models.md` § 4),
+        amending ADR 0008's scope, which makes eigenproblems and coupled
+        problems formulations of their own.
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -1336,16 +1344,19 @@ converge, analyzable and labeled. Convergence analysis is not femkit's
 ([ADR 0027](../decisions/0027-the-translation.md) decision 17): a
 convergence study is the person's, a study with mesh sizes on an axis,
 computed in their own script, which femkit runs as any study.
-After
-M9: a step's `takes_from`, couplings and repeated steps (`models.md` § 4.5),
-electromagnetic and Joule heating first; with them, the repeated steps'
-method and relaxation, and whether a step may have a mesh of its own, its
-field transfer stated in the coupling, done by the engine, reported and
-proven by benchmark (ADR 0019 decisions 4–5); and studies feeding studies,
-for physics in different engines — a study taking another study's result
-as an input, case by case, and studies feeding each other in a loop until
-they settle, stated where the studies are organized — with the first such
-calculation (ADR 0025 decision 2).
+
+After M9:
+
+- a step's `takes_from`, couplings and repeated steps (`models.md` § 4.5),
+  electromagnetic and Joule heating first; with them, the repeated steps'
+  method and relaxation, and whether a step may have a mesh of its own,
+  its field transfer stated in the coupling, done by the engine, reported
+  and proven by benchmark (ADR 0019 decisions 4–5);
+- studies feeding studies, for physics in different engines: a study
+  taking another study's result as an input, case by case, and studies
+  feeding each other in a loop until they settle, stated where the studies
+  are organized, with the first such calculation (ADR 0025 decision 2);
+- the step kind `eigenvalues` (`models.md` § 4.2).
 
 **Acceptance.** A small analytic Maxwell model described once, matched against
 both environments with every line of the match resolved, prepared reproducibly for

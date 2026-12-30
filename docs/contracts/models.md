@@ -47,7 +47,7 @@ takes. This contract owns these stretches of it:
 - what the person writes of the calculation: definitions, physics,
   studies and the observables parts that read them (§§ 3–5). No file names
   an engine;
-- the cases a study makes (§ 5.3), which every engine solves alike;
+- the cases a study makes, which every engine solves alike (§ 5.3);
 - the match, which applies the chosen engine's map to a case and gives each
   line's outcome, and what prep does with each line (§§ 6–7);
 - the solve's input: the engine's parser's writer input, the form it
@@ -56,8 +56,8 @@ takes. This contract owns these stretches of it:
   across them (§ 10).
 
 The engine that solves a study is chosen when it is solved, with
-`study prep <study> --engine <engine>`, and it may be switched at any
-time.
+`study prep <study> --engine <engine>`, and it may be switched at any time
+(§ 5.1).
 
 ## 2. The project
 
@@ -65,29 +65,31 @@ A project's tree is [`projects.md`](projects.md) § 2's: every folder and
 file, its writer, the door that reads it, and whether it moves with the
 project. This contract adds the following.
 
-- **One writer each.** femkit renders a solve's input from its engine's
-  input writer's form. That input is evidence of what the writer wrote, and
-  it is never edited. Each file lies at the top of the solve's stage
-  folder, under the name the form gives it. Its SHA-256 is in the folder's
-  `prepared.json`, the one record of its preparation
-  ([`jobs.md`](jobs.md) § 3). A file changed since prep refuses the run
-  that would take it, `prepared-changed` ([`jobs.md`](jobs.md) § 4.1). What
-  a person wants changed is a customization (§ 8). Its engine's finalizers
-  apply it into files of their own. Customizations come with M8.
-- **Cases and preparations belong to their study.** Each study's cases are
-  its own, in its own folder, `cases/<study>/<id>/case.json`. femkit never
-  shares a case between studies. Every engine solves the same cases, from
-  the study's geometries, in the study's run folder for each machine
-  ([`projects.md`](projects.md) § 2). Each
-  engine's meshes, its solves, and what is observed of them are its own,
+- **A solve's input is evidence, and never edited.** femkit renders it at
+  prep from its engine's input writer's form, the one writer of it
+  (§§ 9.1, 9.3). It is evidence of what that writer wrote, never the
+  source of intent ([`../design.md`](../design.md), *Scientific data*). A
+  file of it changed since prep refuses the run that would take it,
+  `prepared-changed` (§ 9.4; [`jobs.md`](jobs.md) § 4.1). What a person
+  wants changed is a customization (§ 8), which its engine's finalizers
+  apply into files of their own. Customizations are not built yet (plan
+  § 4, M8).
+- **A study's cases and stages are its own.** Its cases lie in its own
+  folder, and femkit never shares one between studies (§ 5.3). Every
+  engine solves the same cases, from the study's geometries, in the study's
+  run folder for each machine ([`projects.md`](projects.md) § 2). Each
+  engine's meshes, its solves and what is observed of them are its own,
   keyed by the engine ([`workflow.md`](workflow.md) § 4;
-  [`jobs.md`](jobs.md)). Results are compared only by an analysis the
-  person writes (§ 10.2).
-- **Intent is never read back from input.** Prepared input is evidence,
-  never the source of intent ([`../design.md`](../design.md), scientific
-  data).
+  [`jobs.md`](jobs.md)). Two studies' results are compared only by an
+  analysis the person writes (§ 10.2).
+- **A case is named by its content**, its ID (§ 5.3), within its study.
+  `{value = 500, unit = "nm"}` and `{value = 0.5, unit = "µm"}` give the
+  same ID. Renaming a group or a material changes the case and its ID. The
+  old case's stage folders then serve no current case: they are listed,
+  and keep their runs ([`workflow.md`](workflow.md) § 4).
 - **Every file carries its shape.** A JSON file femkit writes carries
-  `schema`, an integer raised when its shape changes. These files are:
+  `schema`, an integer raised when its shape changes, and one of another
+  shape does not read ([`core.md`](core.md) § 4). These files are:
   - `case.json`;
   - a stage's `stage.json`, its record ([`workflow.md`](workflow.md) § 4);
   - the documents of the geometry and mesh stages: the geometry's record,
@@ -96,90 +98,97 @@ project. This contract adds the following.
   - a stage's values document, what a script of the person's reads under
     `defs` ([`translation.md`](translation.md) § 9).
 
-  Every part's file the person writes states it too, as its first key,
-  `schema`. It is the number of its part kind's shape, which its schema
-  model declares and its format page lists
+  Every part's file the person writes states its shape too, as its first
+  key, `schema`. It is the number of its part kind's shape, which its
+  schema model declares and its format page lists
   ([`../formats/parts.md`](../formats/parts.md)). A file stating another
-  number does not load. It gets the finding every
-  file that does not match its schema gets, at `schema`, naming the number
-  femkit reads. femkit never rewrites the file.
+  number does not load. It gets the finding every file that does not match
+  its schema gets, at `schema`, naming the number femkit reads. femkit
+  never rewrites the file.
 - **The packages its scripts need travel with it.** The project file lists
   them once, in `[packages]`: the packages its scripts import beyond what
-  femkit's environments hold, conda packages or pip packages, as the person
-  decided on 2026-12-04. The list names no environment
+  femkit's environments hold, conda packages or pip packages. The list
+  names no environment
   ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-  decision 3). **Where it goes** is said here, once: to every environment
-  of each family the run layer's table runs a script of the person's in,
-  `model_prep` aside, which takes none and stays as femkit ships it (§ 3).
-  Each takes the whole list. Where the table names `engine` for a script,
-  those are each engine's family. A family's GPU environment takes it too.
-  Where each script runs, and which environment of its family a job enters,
-  is the run layer's ([`jobs.md`](jobs.md) § 1.3). So moving a stage to another environment
-  changes no file of the person's. The project
-  file's schema declares the table (`models/project.py`). A plain entry is
-  a conda package's name, and its module has the same name. Where the name
-  it is imported by differs, or the package is pip's, the entry is a table
-  that states it:
-  `packages = ["pint", { conda = "scikit-image", module = "skimage" }, { pip = "example-tool", module = "example_tool" }]`.
-  So a project copied to another machine says what its scripts need and
-  what they import.
-
-  - **A package femkit's recipe declares or pins is held.** An entry naming
-    one is a finding at it, `package-held`. It is a warning for the bare
-    name, which femkit already provides, and an error with a version. So no
-    project changes what femkit's environment holds
-    ([`envs.md`](envs.md) § 3.6).
+  decision 3). The project file's schema declares the table
+  (`models/project.py`). So a project copied to another machine says what
+  its scripts need, and what they import.
+  - **An entry.** A plain entry is a conda package's name, and its module
+    has the same name. Where the name it is imported by differs, or the
+    package is pip's, the entry is a table that states it:
+    `packages = ["pint", { conda = "scikit-image", module = "skimage" }, { pip = "example-tool", module = "example_tool" }]`.
+  - **Where it goes** is said here, once. It goes to every environment of
+    each family the run layer's table runs a script of the person's in, and
+    each takes the whole list. Where the table names `engine` for a script,
+    those are each engine's family. A family's GPU environment takes it
+    too. `model_prep` takes none, and stays as femkit ships it (§ 3.4).
+    Where each script runs, and which environment of its family a job
+    enters, is the run layer's ([`jobs.md`](jobs.md) § 1.3). So moving a
+    stage to another environment changes no file of the person's.
   - **Each machine installs them** into each environment that takes them,
     by `env install` ([`envs.md`](envs.md) § 3.6).
-  - `observe.py`'s imports are checked against the environment's modules
-    and its own project's packages, before any solve (§ 5.2), and so are a
-    geometry script's, before any job ([`geometry.md`](geometry.md) § 2).
-  - A stage's record holds no project's packages: they are how its
-    environment is installed, never what the stage is made from. So no
-    package makes a stage anew ([`workflow.md`](workflow.md) § 4;
+  - **A package femkit's recipe declares or pins is held.** An entry
+    naming one is a finding at it, `package-held`. It is a warning for the
+    bare name, which femkit already provides, and an error with a version.
+    So no project changes what femkit's environment holds
+    ([`envs.md`](envs.md) § 3.6).
+  - **The scripts' imports are checked against them.** `observe.py`'s are
+    checked against its environment's modules and its own project's
+    packages, before any solve (§ 5.2). A geometry script's are checked
+    before any job ([`geometry.md`](geometry.md) § 2).
+  - **Nothing is made from them.** They are how an environment is
+    installed, so no stage's record holds them, and no package makes a
+    stage anew ([`workflow.md`](workflow.md) § 4;
     [ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
-  - A proof never rests on them (§ 6.3).
-
-- **A module of the project's own** comes as a zip module in the project's
+    A proof never rests on them (§ 6.3).
+- **A module of the project's own** is a zip module in the project's
   `modules/` folder, `modules/<name>.zip` ([`projects.md`](projects.md)
   § 2; [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-  decision 3). Every script of the project may import it, by the name of
-  the module it holds. A stage whose script imports one carries the zip in
-  its folder, on Python's path where femkit's program runs the script. Its
-  record holds the zip by its SHA-256, since the stage is made from it
-  ([`workflow.md`](workflow.md) § 4). The kept values of the computed
-  definitions rest on each zip module `definitions.py` imports too (§ 3).
-  A module named as one a run of a script already holds, which the run
-  would import in its place, is an error of `project check` at the zip,
-  `reserved-name`, naming the module: a module of Python's standard
-  library, `project`, or femkit's package, `femkit`. Every module of
-  femkit's a run carries lies inside `femkit`
-  ([`framework.md`](framework.md) § 1), so no other name is held.
-- **A case is named by its content**, its ID (§ 5.3), within its study.
-  `{value = 500, unit = "nm"}` and `{value = 0.5, unit = "µm"}` give the
-  same ID. Renaming a group or a material changes the case and its ID. The
-  old case's stage folders then serve no current case: they are listed,
-  and keep their runs ([`workflow.md`](workflow.md) § 4).
-- **Benchmarks** (§ 4, § 6.3) are femkit's project templates
-  ([`projects.md`](projects.md) § 7) that a formulation names. Each holds
-  its materials as its own, so a proof never depends on a person's library.
-  They are run where the person finds every template: in its demo,
-  `demos/<template>` under the projects root. That is one place, and the
-  person's choice ([`projects.md`](projects.md) §§ 1, 7;
+  decision 3).
+  - Every script of the project may import it, by the name of the module
+    it holds.
+  - A stage whose script imports one carries the zip in its folder, on
+    Python's path where femkit's program runs the script. Its record holds
+    the zip by its SHA-256, since the stage is made from it
+    ([`workflow.md`](workflow.md) § 4).
+  - The kept values of the computed definitions rest on each zip module
+    `definitions.py` imports too (§ 3.4).
+  - A zip module named as a module that a run of a script already holds,
+    which the run would import in its place, is an error of
+    `project check` at the zip, `reserved-name`, naming the module. Those
+    names are:
+    - a module of Python's standard library;
+    - `project`;
+    - femkit's package, `femkit`. Every module of femkit's that a run
+      carries lies inside `femkit` ([`framework.md`](framework.md) § 1),
+      so no other name is held.
+- **A benchmark runs a project.** A formulation's benchmark names one of
+  femkit's project templates (§ 4.3). The template holds its materials as
+  its own, so a proof (§ 6.3) never depends on a person's library. It is
+  run where the person finds every template, in its demo, `demos/<template>`
+  under the projects root: one place ([`projects.md`](projects.md) §§ 1, 7;
   [ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md) decision
-  5). The templates themselves stay inside femkit's package, and are never
-  edited. A benchmark names its template. Where the template holds more
-  than one study, the benchmark also names the study it solves (§ 4.3).
-  What a benchmark's reference rests on is a definition of its template:
-  the layered capacitor's interface position is `interface` in its project
-  file. So a test computes the reference from the template itself.
+  5).
 
 ## 3. Definitions and physics
 
-**Definitions** ([ADR 0021](../decisions/0021-definitions.md)).
-`project.toml`'s `[definitions]` holds each shared value by its name. Its
-address is `project:definitions.<name>` ([`projects.md`](projects.md) § 5).
-Each is a table of these keys:
+This section holds:
+
+- a project's definitions: their table and `definitions.py` (§ 3.1);
+- the typed value each definition and observable is (§ 3.2);
+- the one store that keeps every declared output (§ 3.3);
+- how the computed definitions are computed and kept (§ 3.4);
+- a physics (§ 3.5);
+- how every quantity is written and shown (§ 3.6);
+- a value varying in space (§ 3.7).
+
+### 3.1 Definitions — `[definitions]` and `definitions.py`
+
+**A definition** is a value the project shares, by its name, in
+`project.toml`'s `[definitions]`
+([ADR 0021](../decisions/0021-definitions.md)). Its address is
+`project:definitions.<name>` ([`projects.md`](projects.md) § 5). Each is a
+table of these keys:
 
 - `type`: the number's type, `int`, `float` (a 64-bit double) or `complex`;
 - `unit`: any unit of femkit's table, or a product of them, such as
@@ -190,10 +199,11 @@ Each is a table of these keys:
   function in the project's `definitions.py` that computes it
   ([`projects.md`](projects.md) § 2).
 
-A written value is read exactly. A computed one is recorded as its function
-returned it. femkit reads it back exactly by the one rule of a number the
-store holds, as its shortest decimal, so a value computed as `0.1` reads as
-a written `0.1` does ([`core.md`](core.md) § 12, `stored`). For example:
+**Each is read exactly.** A written value is read exactly. A computed one
+is recorded as its function returned it. femkit reads it back exactly by
+the one rule of a number the store holds, as its shortest decimal. So a
+value computed as `0.1` reads as a written `0.1` does
+([`core.md`](core.md) § 12, `stored`). For example:
 
 ```toml
 [definitions.gap]
@@ -227,424 +237,401 @@ def half_gap():
     return defs.gap / 2
 ```
 
-- **`project.definitions` is femkit's.** It is one module, in femkit's
-  zip, and never a file of the project; femkit's definitions program binds
-  it, by the one binding function, at each call. It holds every definition
-  as a plain number of its type, in SI, an angle in degrees, as
-  [`core.md`](core.md) § 11 converts it. The computed ones come in the
-  order their reads of `defs.<name>` give. A function takes no arguments,
-  reads each definition as `defs.<name>`, and returns a plain number of its
-  definition's type, in SI. The person's code never converts a unit. Every
-  script of the person's reads its values this one way, as
-  `project.definitions` ([`translation.md`](translation.md) § 9).
-- **Checked before anything runs.** Each of these is a finding at the
-  definition or at the line:
-  - a definition with both or neither of `value` and `function`;
-  - a value not of its type. An `int` holds a whole number. A `float` may
-    be written `10`, and is a double;
-  - a unit outside the table;
-  - a `defs.<name>` naming no definition, `no-such-definition`, as every
-    script gets it for such a read; a name of femkit's tables, which it
-    cannot read, `read-not-here`; and a use of `defs` that is no chain of
-    names, `defs-not-a-chain` ([`translation.md`](translation.md) § 9);
-  - a circle of definitions;
-  - a function the file lacks;
-  - another name for `project.definitions`, or a name imported from it, is
-    `defs-not-a-chain`, never `bad-import`
-    ([`translation.md`](translation.md) § 9);
-  - an import of anything but `project.definitions`, `math`, `cmath` and
-    the modules `model_prep`'s definition declares it provides, for a
-    definition that is an array ([`envs.md`](envs.md) § 3.2). That
-    definition is the one list of them; a zip module of the project's `modules/` folder (§ 2),
-    which the definitions program puts on Python's path; and the modules of
-    femkit's [`translation.md`](translation.md) § 9 lets it import;
-  - anything at the file's top level but imports and functions.
+**A function computes one definition.** It takes no arguments. It reads
+each definition as `defs.<name>`, and returns a plain number of its
+definition's type, in SI. The person's code never converts a unit. The
+computed definitions are computed in the order their reads of
+`defs.<name>` give. `defs` is `project.definitions`, femkit's module and
+never a file of the project. It holds every definition as a plain number
+of its type, in SI, an angle in degrees, as [`core.md`](core.md) § 11
+converts it. How every script reads it, and how femkit's program binds
+it, is [`translation.md`](translation.md) § 9's.
 
-  The file is read without running it, by the one static reader of a file
-  of the person's functions. That reader is told the signature each
-  function must have: here, no argument ([`framework.md`](framework.md)
-  § 5).
+**Checked before anything runs.** Each of these is a finding at the
+definition, or at the line of `definitions.py`:
 
-  **When it runs**, each of these is a finding at the file and the line: a
-  result that is not a finite number of its declared type, an exception,
-  and a call past the time limit. A definition's dimension is the person's
-  promise, written as its unit.
-- **No physical quantity is written as text** in the parts or the
-  materials: not a recipe's size, nor a condition's value. A quantity is
-  written as `{value, unit}`, its number's type the field's own, or as the
-  name of a definition. Only a typed value (next) carries `type`. A job's
-  resources keep the scheduler's spellings ([`jobs.md`](jobs.md) § 2). The
-  one text that is an expression is a field's formula. It is the form of a
-  value varying in space, never a material's dispersion model. Its
-  quantities are the definitions it names, each by its name (below). No
-  string is evaluated as Python.
-- **One typed value**, a definition's and an observable's (§ 5.2) alike. It
-  has a `type`, the type of its numbers, and a `unit`, as above. It is one
-  number, or an array with named dimensions and coordinates, as an xarray
-  DataArray holds it, over the case's own dimensions. Examples are a
-  profile along a line and a map on a plane, which an observable declares
-  with `dims` (§ 5.2).
-  - A spectrum is an observable over its case's loop. femkit adds the
-    loop's dimensions to what the function returns at each set (§§ 5.1,
-    10.1).
-  - A function computing a typed value returns a plain number of its type,
-    or a DataArray of it, in SI, its coordinates too. Its declared unit
-    states its dimension, which is the person's promise, and shows it
-    ([ADR 0021](../decisions/0021-definitions.md) decision 4).
-  - One check holds what a function returns to its declaration: its type,
-    its dimensions by name, a coordinate for each and no other, and every
-    value finite. A coordinate the declaration does not name is refused at
-    the function's line, naming it: xarray keeps one that a selection
-    leaves, such as `y` after `.sel(y=0.5)`. The check runs before
-    anything is written. No check reads a value's dimension.
-  - A definition may be an array. It declares its `dims`, as an observable
-    does: each named dimension with its coordinate's unit. Its function
-    returns a DataArray over exactly them, built with xarray, which
-    `model_prep` provides. The same check holds it. A definition over the
-    coordinates has the dimensions `x`, `y` and, in 3-D, `z`, each a
-    length:
+- a definition with both or neither of `value` and `function`;
+- a value not of its type. An `int` holds a whole number. A `float` may
+  be written `10`, and is a double;
+- a unit outside the table;
+- a circle of definitions;
+- a function the file lacks;
+- a `defs.<name>` naming no definition, `no-such-definition`, as every
+  script gets it for such a read;
+- a name of femkit's tables, which `definitions.py` cannot read,
+  `read-not-here`;
+- a use of `defs` that is no chain of names, `defs-not-a-chain`. Another
+  name for `project.definitions`, or a name imported from it, is one, and
+  never `bad-import`;
+- an import of anything `definitions.py` may not import (below);
+- anything at the file's top level but imports and functions.
 
-    ```toml
-    [definitions.rho_grid]
-    type = "float"
-    function = "rho_grid"
-    unit = "C/m^3"
-    dims = { x = "m", y = "m" }
-    ```
+The three findings on `defs` are [`translation.md`](translation.md) § 9's,
+as every script gets them. `definitions.py` may import:
 
-    A field that accepts data may cite it (below). Where else an array may
-    be cited is not settled (plan § 4, T): in a geometry's inputs, in a
-    field that takes no data, or on an axis. There a definition is one
-    number.
-- **One store for every declared output femkit keeps.** These outputs are
-  a study's computed definitions, each case's observables (§ 10.1), each
-  read's standard form and what each output translator gives
-  ([`workflow.md`](workflow.md) § 2.4). The store is netCDF, through one
-  door ([`framework.md`](framework.md) § 5).
-  - **One home, `femkit/programs/store.py`** ([`framework.md`](framework.md)
-    § 1.1): its vocabulary, its rule of coordinates, the one check of a
-    typed value, the one check of a standard form, which holds a dataset
-    to its form's declaration ([`workflow.md`](workflow.md) § 2.2), its one
-    writer and its one reader. It lies in the programs
-    layer's first level, beside the documents, so a run, femkit's own
-    process and a script of the person's import it by one name
-    ([`translation.md`](translation.md) § 9). When it loads, it imports only the
-    standard library and the message renderer; xarray only where it
-    writes or checks an array, netCDF4 only where it reads, and numpy only
-    in the functions that use it.
-  - It has one writer, through xarray, inside the environment that
-    computed the values.
-  - It has one reader, through netCDF4, which needs no xarray: handed a
-    file's bytes, it gives the file's contents as plain data, `{"attributes",
-    "variables": {name: {"dimensions", "attributes", "values"}}}`. Each
-    file's model states it as its reader (the typed model's file,
-    `StoredFile`, below), so in the
-    control process `read_record` hands it the bytes `persist` read, and
-    validates what it gives into that model ([`core.md`](core.md) § 4). It
-    holds the store's one lock, `store.LOCK`, around the netCDF-C library,
-    so two threads of one process, such as the web server's, are never
-    inside the library at once. That two threads inside it at once crash
-    the process is not measured in femkit: the lock rests on a note of the
-    earlier tool. The writer holds none: it runs in a process of its own,
-    with one thread.
-  - Any tool opens the file (`xarray.open_dataset`).
+- `project.definitions`, `math` and `cmath`;
+- the modules `model_prep`'s definition declares it provides, xarray among
+  them for a definition that is an array. That definition is the one list
+  of them ([`envs.md`](envs.md) § 3.2);
+- a zip module of the project's `modules/` folder (§ 2), which the
+  definitions program puts on Python's path;
+- the modules of femkit's that [`translation.md`](translation.md) § 9 lets
+  it import.
 
-  The file's metadata is in the file, by the CF conventions, never in a
-  file beside it. So the numbers and their description cannot drift apart.
-  - **One vocabulary.** The names the store writes its attributes under,
-    each below, have one home: the store's module. So its names travel with
-    it to every environment that writes the store, in femkit's zip where a
-    run carries it, and femkit's own process imports them from it
-    ([`framework.md`](framework.md) § 1). Every reader reads by
-    its names, and so does femkit's process where it builds what the writer
-    is handed.
-    A document that hands the writer a variable hands each variable's
+The file is read without running it, by the one static reader of a file
+of the person's functions. That reader is told the signature each
+function must have: here, no argument ([`framework.md`](framework.md)
+§ 5). A finding about `definitions.py` is the project's, with the file and
+the line. What fails when the functions run is § 3.4's.
+
+### 3.2 A typed value
+
+**One typed value** serves a definition and an observable (§ 5.2) alike.
+It has a `type`, the type of its numbers, and a `unit`, as a definition
+has (§ 3.1). It is one number, or an array with named dimensions and
+coordinates, as an xarray DataArray holds it, over the case's own
+dimensions. Examples are a profile along a line and a map on a plane,
+which an observable declares with `dims` (§ 5.2).
+
+- A spectrum is an observable over its case's loop. femkit adds the
+  loop's dimensions to what the function returns at each set (§§ 5.1,
+  10.1).
+- A function computing a typed value returns a plain number of its type,
+  or a DataArray of it, in SI, its coordinates too.
+- Its declared unit states its dimension. That dimension is the person's
+  promise, and the unit shows it
+  ([ADR 0021](../decisions/0021-definitions.md) decision 4). No check reads
+  a value's dimension.
+- One check holds what a function returns to its declaration: its type,
+  its dimensions by name, a coordinate for each and no other, and every
+  value finite. The check runs before anything is written. A coordinate
+  the declaration does not name is refused at the function's line, naming
+  it: xarray keeps one that a selection leaves, such as `y` after
+  `.sel(y=0.5)`.
+
+**A definition that is an array** declares its `dims`, as an observable
+does: each named dimension with its coordinate's unit. Its function
+returns a DataArray over exactly them, built with xarray, which
+`model_prep` provides. The same check holds it. A definition over the
+coordinates has the dimensions `x`, `y` and, in 3-D, `z`, each a length:
+
+```toml
+[definitions.rho_grid]
+type = "float"
+function = "rho_grid"
+unit = "C/m^3"
+dims = { x = "m", y = "m" }
+```
+
+A field that accepts data may cite it (§ 3.7). In a geometry's inputs, in
+a field that takes no data, and on an axis, a definition is one number.
+Whether an array may be cited there is open, and a definition that is an
+array is not built yet (plan § 4, T, slice 4).
+
+### 3.3 The one store
+
+**One store keeps every declared output femkit keeps.** These outputs are
+a study's computed definitions (§ 3.4), each case's observables (§ 10.1),
+each read's standard form and what each output translator gives
+([`workflow.md`](workflow.md) § 2.4). The store is netCDF, through one
+door ([`framework.md`](framework.md) § 5).
+
+- **Its one home is `femkit/programs/store.py`**
+  ([`framework.md`](framework.md) § 1.1). It holds:
+  - its vocabulary and its rule of coordinates (below);
+  - the one check of a typed value (§ 3.2);
+  - the one check of a standard form, which holds a dataset to its form's
+    declaration ([`workflow.md`](workflow.md) § 2.2);
+  - its one writer and its one reader.
+
+  It lies in the programs layer's first level, beside the documents. So a
+  run, femkit's own process and a script of the person's import it by one
+  name ([`translation.md`](translation.md) § 9). When it loads, it imports
+  only the standard library and the message renderer. Inside its
+  functions, it imports:
+  - xarray only where it writes or checks an array;
+  - netCDF4 only where it reads;
+  - numpy only in the functions that use it.
+- **Its one writer** writes through xarray, inside the environment that
+  computed the values. It runs in a process of its own, with one thread,
+  so it holds no lock.
+- **Its one reader** reads through netCDF4, which needs no xarray. Handed
+  a file's bytes, it gives the file's contents as plain data:
+  `{"attributes", "variables": {name: {"dimensions", "attributes", "values"}}}`.
+  - Each file's model states it as its reader (`StoredFile`, below). So in
+    the control process, `read_record` hands it the bytes `persist` read,
+    and validates what it gives into that model ([`core.md`](core.md)
+    § 4).
+  - It holds the store's one lock, `store.LOCK`, around the netCDF-C
+    library. So two threads of one process, such as the web server's, are
+    never inside the library at once. It guards against the process
+    crashing. femkit has not measured that crash.
+- **Any tool opens the file** (`xarray.open_dataset`).
+
+**The file's metadata is in the file**, by the CF conventions, never in a
+file beside it. So the numbers and their description cannot drift apart.
+
+- **One vocabulary.** The names the store writes its attributes under,
+  each below, have one home: the store's module. So its names travel with
+  it to every environment that writes the store, in femkit's zip where a
+  run carries it, and femkit's own process imports them from it
+  ([`framework.md`](framework.md) § 1). Every reader reads by its names.
+  So does femkit's process, where it builds what the writer is handed.
+  - A document that hands the writer a variable hands each variable's
     attributes, and each coordinate's, as one table keyed by those names.
-    The document's shape names the table, never a name inside it. Two do:
-    the observe stage's attributes document, `attributes.json`, which prep
-    derives when it writes the folder and which is no part of the stage's
-    record ([`workflow.md`](workflow.md) § 4); and the document femkit's
-    definitions program is handed.
-  - Each variable carries its `units`, the unit its values are in: SI,
-    spelt as [`core.md`](core.md) § 11's `coherent` spells it, `V` where
-    it was declared in volts. It carries its `declared_unit`, the unit it
-    was declared in. Its description is its `long_name`: the comment above
-    its table, else its name. It carries its declared type,
-    `declared_type`, and its dimensions.
-  - **A coordinate**, by the CF conventions, is a variable that a dimension
-    of the file is named as, or that another variable's `coordinates`
-    names. The coordinates along one dimension of a variable are that
-    dimension's own, where the file has one. Else they are each coordinate
-    the variable's `coordinates` names that lies along that dimension
-    alone, in the order it lists them. This is the one rule of which
-    variables are coordinates, beside the vocabulary in the writer. Every
-    reader takes it from there.
-  - Each coordinate carries its `units`, spelt the same way, and its
-    `declared_unit`, the unit it was declared in. In a case's observables
-    (§ 10.1), a dimension that `dims` names is declared in the unit `dims`
-    gives it. A dimension of the case's loop is declared in the unit its
-    axis is written in: `1` for an axis of names. An axis that states no
-    unit holds its values in SI (§ 5.1), and is declared in the SI unit of
-    what it varies, spelt by `coherent` from the unit that is written in:
-    `V` for a definition written in volts. Every dimension of an
-    observable has a coordinate along it.
-  - The writer writes each variable's `coordinates` itself, in the order it
-    is handed them: a group stepping together's axes in the order
-    `[together]` lists them (§ 5.1). xarray, left to choose, writes them in
-    alphabetical order (measured with xarray 2026.12.0, the version
-    `toolbox`, then named `postprocess`, held on 2026-12-17; xarray is not
-    pinned).
-  - The file carries its `schema`, which the reader checks.
-  - The file carries its provenance as global attributes. They say what it
-    applies to: the study, and, for a case's results, the case's point and
-    the engine. The environment and the run, which a stage's documents
-    never carry and only the run knows, are not named yet (plan § 4, T).
-    The case's point is its values of
-    the axes that make cases, never its ID, which its loop changes
-    (§ 5.3). A stage's record holds the point as data, each axis's value
-    as the case holds it, by the axis's address, and never spelt, so
-    respelling a value remakes no stage; only where the file is written is
-    it spelt, each value as its study writes it, in its file's form, a
-    dataset's name as itself ([`core.md`](core.md) § 4, `file_number`;
-    [`workflow.md`](workflow.md) § 4). They also hold the SHA-256 of the script that computed it
+    The document's shape names the table, never a name inside it.
+  - Two documents do. One is the observe stage's attributes document,
+    `attributes.json`, which prep derives when it writes the folder and
+    which is no part of the stage's record ([`workflow.md`](workflow.md)
+    § 4). The other is the document femkit's definitions program is
+    handed.
+- **Each variable** carries:
+  - its `units`, the unit its values are in: SI, spelt as
+    [`core.md`](core.md) § 11's `coherent` spells it, `V` where it was
+    declared in volts;
+  - its `declared_unit`, the unit it was declared in;
+  - its description, `long_name`: the comment above its table, else its
+    name;
+  - its declared type, `declared_type`;
+  - its dimensions.
+- **A coordinate**, by the CF conventions, is a variable that a dimension
+  of the file is named as, or that another variable's `coordinates` names.
+  The coordinates along one dimension of a variable are that dimension's
+  own, where the file has one. Else they are each coordinate the
+  variable's `coordinates` names that lies along that dimension alone, in
+  the order it lists them. This is the one rule of which variables are
+  coordinates, beside the vocabulary in the writer. Every reader takes it
+  from there.
+- **Each coordinate** carries its `units`, spelt the same way, and its
+  `declared_unit`, the unit it was declared in. Every dimension of an
+  observable has a coordinate along it. In a case's observables (§ 10.1),
+  a dimension is declared in:
+  - the unit `dims` gives it, for a dimension `dims` names;
+  - the unit its axis is written in, for a dimension of the case's loop:
+    `1` for an axis of names;
+  - for an axis that states no unit, whose values are in SI (§ 5.1), the SI
+    unit of what it varies, spelt by `coherent` from the unit that is
+    written in: `V` for a definition written in volts.
+- **The writer writes each variable's `coordinates` itself**, in the order
+  it is handed them: a group stepping together's axes in the order
+  `[together]` lists them (§ 5.1). xarray, left to choose, writes them in
+  alphabetical order (measured with xarray 2026.12.0, in `toolbox`; xarray
+  is not pinned).
+- **The file carries its `schema`**, which the reader checks.
+- **The file carries its provenance** as global attributes:
+  - what it applies to: the study, and, for a case's results, the case's
+    point and the engine;
+  - the SHA-256 of the script that computed it
     ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
     decision 6).
 
-  **Read by one typed model.** Every variable the reader reads is held by
-  one typed model of a stored variable, in `femkit/models/typed.py`: its
-  dimensions, its attributes by the writer's names, and its values. Each
-  file's model builds on it, through the model of a file of the store,
-  `StoredFile`, which names the store's reader as its own: a study's kept
-  values (below) and a case's observables (§ 10.1). It reads the
-  coordinates by the writer's one rule.
-  A file missing what its `schema` promises does not read, and the reader
-  says why, `unreadable` (§ 13; [`core.md`](core.md) § 4):
-  - a variable without its `units` or its `declared_unit`;
-  - a variable that is no coordinate without its `long_name` or its
-    `declared_type`;
-  - in a case's observables, a dimension of an observable with no
-    coordinate along it.
+  The environment and the run, which a stage's documents never carry and
+  only the run knows, are not named yet (plan § 4, T). The case's point is
+  its values of the axes that make cases, never its ID, which its loop
+  changes (§ 5.3). A stage's record holds the point as data: each axis's
+  value as the case holds it, by the axis's address, and never spelt. So
+  respelling a value remakes no stage. Only where the file is written is
+  the point spelt: each value as its study writes it, in its file's form,
+  a dataset's name as itself ([`core.md`](core.md) § 4, `file_number`;
+  [`workflow.md`](workflow.md) § 4).
 
-  No reader puts a unit in place of one that is missing, and none shows a
-  dimension by its place ([`../process/conventions.md`](../process/conventions.md)
-  §§ 2, 3: no old formats; refuse, do not guess). Each number is read
-  exactly by the one rule of a number the store holds
-  ([`core.md`](core.md) § 12, `stored`).
-- **The functions run** where the run layer's table runs the person's
-  definitions, `model_prep` ([`jobs.md`](jobs.md) § 1.3), a default
-  environment femkit declares. It holds the modules its definition
-  provides, and takes no project's packages (§ 2). They run through
-  femkit's own program in it, `femkit/programs/runners/definitions.py`.
-  That program:
-  - builds `project.definitions` for each set of constants;
-  - calls the functions in their order, in one process for the file;
-  - holds each result by the one check of a typed value;
-  - writes their values through the one store's writer;
-  - does all this within the time limit its entry in `programs.toml`
-    declares.
+**Read by one typed model.** Every variable the reader reads is held by
+one typed model of a stored variable, in `femkit/models/typed.py`: its
+dimensions, its attributes by the writer's names, and its values. Each
+file's model builds on it, through the model of a file of the store,
+`StoredFile`, which names the store's reader as its own. Two files' models
+do: a study's kept values (§ 3.4) and a case's observables (§ 10.1).
+`StoredFile` reads the coordinates by the writer's one rule. A file
+missing what its `schema` promises does not read, and the reader says
+why, `unreadable` (§ 13; [`core.md`](core.md) § 4):
 
-  An axis sweeps a constant, never a computed definition. Each case records
-  the values it got. That record is the one source of a case's values, a
-  geometry script's included. An axis's values may be computed too, by a
-  function of `definitions.py` that the axis's `function` names (§ 5.1).
-  That function runs the same way, from the constants as written, before
-  any point is formed.
-- **Where they run.** This is the second exception to § 8.4, beside the
-  geometry script ([ADR 0022](../decisions/0022-one-prep-step.md)).
-  - They run in `project check`, which computes and validates them and
-    writes nothing. There, each of these is a finding at the definition's
-    key, or at the axis's `function`, with its file and line said: a
-    function that fails, a result not of its type, and a call past the time
-    limit.
-  - They also run in `study prep`'s definitions step, in its plan, its
-    preview included. That step keeps their values for its study.
-  - They never run when a file is saved.
-  - A plan runs them once, cached in femkit's cache by what they rest on
-    ([`api.md`](api.md) § 3).
+- a variable without its `units` or its `declared_unit`;
+- a variable that is no coordinate without its `long_name` or its
+  `declared_type`;
+- in a case's observables, a dimension of an observable with no
+  coordinate along it.
 
-  Every other reader takes a computed value from the kept values, where
-  those are in sync: `study flow`, `case list`, `study list` and a save's
-  impact. Otherwise the stages that rest on the value have no record yet,
-  and are not drawn. One finding, `not-kept`, says they wait for
-  `study prep` ([`workflow.md`](workflow.md) § 3).
+No reader puts a unit in place of one that is missing, and none shows a
+dimension by its place
+([`../process/conventions.md`](../process/conventions.md) §§ 2, 3: no old
+formats; refuse, do not guess). Each number is read exactly by the one
+rule of a number the store holds ([`core.md`](core.md) § 12, `stored`).
 
-  `project check` computes the constants as written, as one set. Prep
-  computes every point of the study's cases and every set of their loops
-  (§ 5.1). An axis's values from its `function` are kept with them, each
-  axis by its address, a variable along a dimension of its own, in SI, its
-  `units` the SI unit of what it varies as `coherent` spells it, each
-  value read back by the one rule of a number the store holds, as a
-  written value is (`0.1`, never the double's whole binary expansion;
-  [`core.md`](core.md) § 12, `stored`); every
-  reader that runs no function reads them there: before a prep, that
-  axis's cases wait for it, as cases resting on a computed value do. A
-  project with no computed definition keeps no file and needs no
-  `model_prep`. Each case records the values it got as its resolved content
-  (§ 5.3), with no field of its own. A finding about `definitions.py` is
-  the project's, with the file and the line.
-- **The kept values** are one file per study,
-  `computed/<study>/definitions.nc`, of the one store (above). Prep writes
-  it whole. It holds:
-  - the values, along one dimension, `set`. There is one set per distinct
-    combination of the constants that the study's cases and their loops
-    give. Each constant is a variable. Each computed definition is a variable of its
-    declared type, a complex one by netCDF4's complex convention. Every
-    value is in SI, with its metadata;
-  - what the values rest on: the study they are kept for, its axes'
-    functions among it; the SHA-256 of `definitions.py`, the script that
-    computed them, said once, and of each zip module of the
-    project's it imports (§ 2); and the
-    SHA-256 of the `[definitions]` table. Every reader compares these
-    before using the file. A mismatch is stale, and a stale file is never
-    used silently. So the values are computed again only when the
-    definitions change (the person, 2026-12-04: "kept values recompute
-    only when definitions change");
-  - their provenance, for the person reading the file: the environment
-    that computed them, `model_prep`, with its install fingerprint; and
-    when they were computed, `date_created` (the name the ACDD conventions
-    give it), a moment as `core/clock.py` writes it. None of it is ever
-    compared, and nothing rests on it. So a rebuilt `model_prep` leaves
-    the values in sync, and values computed earlier and kept in femkit's
-    cache are as much in sync as new ones. Whether the kept values are
-    written again is decided by their one digest, `kept_digest`, of their
-    values and what they rest on. Prep's basis is
-    [`workflow.md`](workflow.md) § 7's.
+### 3.4 The computed definitions, and their kept values
 
-  The conversion of each value is [`core.md`](core.md) § 11's.
+How a definition reaches a case:
+
+```mermaid
+flowchart LR
+    T["project.toml [definitions]<br/>each a typed value:<br/>a value, or a function's name"]
+    F["definitions.py<br/>the person's functions,<br/>read without running them"]
+    R["femkit's definitions program,<br/>in model_prep:<br/>each function at each set,<br/>each result checked"]
+    K["the kept values<br/>computed/&lt;study&gt;/definitions.nc,<br/>in the one store"]
+    C["each case, case.json:<br/>the values it got"]
+    S["each stage, handed what it reads:<br/>defs for the person's scripts,<br/>the writer input for the solve"]
+    T -->|"the constants"| R
+    F --> R
+    R -->|"study prep's definitions step"| K
+    T -->|"a written value, exactly"| C
+    K -->|"study prep's cases step"| C
+    C --> S
+```
+
+**Where they run.** The functions of `definitions.py` run where the run
+layer's table runs the person's definitions, `model_prep`
+([`jobs.md`](jobs.md) § 1.3), a default environment femkit declares. It
+holds the modules its definition provides, and takes no project's packages
+(§ 2). They run through femkit's own program in it,
+`femkit/programs/runners/definitions.py`. That program:
+
+- builds `project.definitions` for each set of constants;
+- calls the functions in their order, in one process for the file;
+- holds each result by the one check of a typed value (§ 3.2);
+- writes their values through the one store's writer (§ 3.3);
+- does all this within the time limit its entry in `programs.toml`
+  declares.
+
+**When they run.** `definitions.py` is the second exception to § 8.4,
+beside the geometry script ([ADR 0022](../decisions/0022-one-prep-step.md)):
+
+- `project check` runs them. It computes the constants as written, as one
+  set, validates what the functions return, and writes nothing.
+- `study prep`'s definitions step runs them, in its plan, its preview
+  included. It computes every point of the study's cases and every set of
+  their loops (§ 5.1), and keeps their values for its study (below).
+- A plan runs them once, cached in femkit's cache by what they rest on
+  ([`api.md`](api.md) § 3).
+- They never run when a file is saved.
+
+**What fails when they run.** Each of these is a finding,
+`function-failed`, at the definition's key, or at the axis's `function`,
+with its file and line said:
+
+- a result that is not a finite number of its declared type;
+- an exception;
+- a call past the time limit.
+
+So is the file failing as it is imported, at `definitions.py` and its
+line.
+
+**Every other reader takes a computed value from the kept values**, where
+those are in sync: `study flow`, `case list`, `study list` and a save's
+impact. Where they are not, the stages that rest on the value have no
+record yet, and are not drawn. One finding, `not-kept`, says they wait for
+`study prep` ([`workflow.md`](workflow.md) § 3). A project with no computed
+definition keeps no file and needs no `model_prep`.
+
+**An axis sweeps a constant**, never a computed definition. An axis's
+values may be computed too, by a function of `definitions.py` that the
+axis's `function` names (§ 5.1). That function runs the same way, from the
+constants as written, before any point is formed. Its values are kept with
+the definitions, each axis by its address: a variable along a dimension of
+its own, in SI, its `units` the SI unit of what it varies as `coherent`
+spells it. Each value is read back by the one rule of a number the store
+holds, as a written value is: `0.1`, never the double's whole binary
+expansion ([`core.md`](core.md) § 12, `stored`). Every reader that runs no
+function reads them there. Before a prep, that axis's cases wait for them,
+as cases resting on a computed value do.
+
+**Each case records the values it got**, as its resolved content, with no
+field of its own (§ 5.3). That record is the one source of a case's
+values, a geometry script's included.
+
+**The kept values** are one file per study,
+`computed/<study>/definitions.nc`, of the one store (§ 3.3). Prep writes
+it whole. It holds:
+
+- **the values**, along one dimension, `set`. There is one set per
+  distinct combination of the constants that the study's cases and their
+  loops give. Each constant is a variable. Each computed definition is a
+  variable of its declared type, a complex one by netCDF4's complex
+  convention. Every value is in SI, converted as [`core.md`](core.md)
+  § 11 converts it, with its metadata;
+- **what the values rest on**:
+  - the study they are kept for, its axes' functions among it;
+  - the SHA-256 of `definitions.py`, the script that computed them, said
+    once;
+  - the SHA-256 of each zip module of the project's it imports (§ 2);
+  - the SHA-256 of the `[definitions]` table.
+
+  Every reader compares these before using the file. A mismatch is stale,
+  and a stale file is never used silently. So the values are computed
+  again only when the definitions change
+  ([ADR 0021](../decisions/0021-definitions.md) decision 6, as
+  [ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)
+  amends it);
+- **their provenance**, for the person reading the file: the environment
+  that computed them, `model_prep`, with its install fingerprint; and when
+  they were computed, `date_created` (the name the ACDD conventions give
+  it), a moment as `core/clock.py` writes it. None of it is ever compared,
+  and nothing rests on it. So a rebuilt `model_prep` leaves the values in
+  sync, and values computed earlier and kept in femkit's cache are as much
+  in sync as new ones.
+
+Whether the kept values are written again is decided by their one digest,
+`kept_digest`, of their values and what they rest on. Prep's basis is
+[`workflow.md`](workflow.md) § 7's.
+
+### 3.5 A physics — `physics/<p>.toml`
 
 **A physics** is one file of the project, `physics/<p>.toml`. It states its
 parts on named groups. It never names a component, so it serves every
 component whose contract promises the groups it names
-([`geometry.md`](geometry.md) § 3):
+([`geometry.md`](geometry.md) § 3).
 
-| part | holds | rule |
-|---|---|---|
-| `formulation` | One formulation family (§ 4) | The family supports the step kind each study asks of it |
-| `meaning` | For each dimension of the components it serves, keyed by the dimension: what that dimension means for the formulation (§ 4). In 2-D, that is per unit depth or axisymmetric, or TE or TM | It is chosen, never assumed. A study pairing it with a component of a dimension it does not state is a finding. So one physics serves a 3-D and a 2-D component by stating both |
-| `conventions` | What the formulation requires to be chosen. For a frequency-domain problem, that is `phasor` (`"exp(-iwt)"` or `"exp(+iwt)"`: the sign s of [`electromagnetics.md`](../science/electromagnetics.md)) and `amplitude` (`"peak"` or `"rms"`) | Never defaulted |
-| `conditions` | Keyed by the group: a condition of a kind the formulation allows, on a group the component promises at a level its kind stands on. The levels each kind stands on are its formulation's declaration, from its science document (§ 4.3); a condition on a group of another level is an error (§ 5.1). Examples are a held potential, an insulating face, and `interface` (continuity, stated) on a face between two materials. A condition of a face kind may stand on any face: an outer face, or a face between two bodies. What each kind means there is its formulation's science document's to say: for electrostatics, [`electrostatics.md`](../science/electrostatics.md) § 3. Each condition states its `kind` and the parameters its kind lists (`value`) | femkit writes each condition stated, and no other. A natural condition is stated, never implied. The group's dimension says where the engine's input puts it ([`geometry.md`](geometry.md) § 5) |
-| `radiation` | For an open problem: the groups through which waves leave to infinity, and the material beyond them | How the domain is truncated there is each engine's choice, under its name in the study's `[solve]` (§ 5.1) |
-| `sources` | Each source, by its name. It states its `kind`, one the formulation allows, and the group it is `on`, at a level its kind stands on, as for a condition. It also states every parameter the formulation lists for it. For a plane wave, these are total or scattered field, amplitude, polarization, direction, the background medium and the phase reference point | — |
+| part | holds |
+|---|---|
+| `formulation` | One formulation family (§ 4) |
+| `meaning` | What each dimension of the components it serves means for the formulation, keyed by the dimension (§ 4) |
+| `conventions` | Each choice the formulation requires |
+| `conditions` | A condition on each group that has one, keyed by the group: its `kind` and the parameters its kind lists (`value`) |
+| `radiation` | For an open problem: the groups through which waves leave to infinity, and the material beyond them |
+| `sources` | Each source, by its name: its `kind`, the group it is `on`, and every parameter its formulation lists for it |
 
-Which material fills each group is the component's, never a physics'
+Each part follows these rules:
+
+- **The family supports the step kind** each study asks of it.
+- **A meaning is chosen, never assumed.** In 2-D, it is per unit depth or
+  axisymmetric, or TE or TM. A study pairing the physics with a component
+  of a dimension it does not state is a finding. So one physics serves a
+  3-D and a 2-D component by stating both.
+- **A convention is never defaulted.** For a frequency-domain problem, the
+  conventions are `phasor`, `"exp(-iwt)"` or `"exp(+iwt)"` (the sign s of
+  [`electromagnetics.md`](../science/electromagnetics.md)), and
+  `amplitude`, `"peak"` or `"rms"`.
+- **A condition or a source stands on a group the component promises, at
+  a level its kind stands on.** Its kind is one the formulation allows. The
+  levels each kind stands on are its formulation's declaration, from its
+  science document (§ 4.3). A condition or a source on a group of another
+  level is an error (§ 5.1).
+- **A condition of a face kind may stand on any face**: an outer face, or
+  a face between two bodies. What each kind means there is its
+  formulation's science document's to say: for electrostatics,
+  [`electrostatics.md`](../science/electrostatics.md) § 3. Examples are a
+  held potential, an insulating face, and `interface` (continuity, stated)
+  on a face between two materials.
+- **femkit writes each condition stated, and no other.** A natural
+  condition is stated, never implied. The group's dimension says where the
+  engine's input puts it ([`geometry.md`](geometry.md) § 5).
+- **How the domain is truncated at a radiation boundary** is each engine's
+  choice, under its name in the study's `[solve]` (§ 5.1).
+- **A source's parameters**, for a plane wave, are:
+  - total or scattered field;
+  - its amplitude, polarization and direction;
+  - the background medium;
+  - the phase reference point.
+
+**Which material fills each group is the component's**, never a physics'
 ([`materials.md`](materials.md) § 5). Every physics a component is paired
-with uses it, except in a body where the physics holds its unknown
-itself: there it reads no property ([`materials.md`](materials.md) § 6).
+with uses it, except in a body where the physics holds its unknown itself:
+there it reads no property ([`materials.md`](materials.md) § 6).
 
-- **Units.** Every dimensional value is written in the one quantity form
-  ([`core.md`](core.md) § 11): `{value = 1, unit = "nm"}`, or a
-  definition's name. A value computed from others is a function in
-  `definitions.py`. A physics and a mesh recipe serve any component. So a
-  coordinate in them is a length with its unit, measured from the origin of
-  the component a study pairs it with. Only the geometry script's own
-  numbers are bare, in its contract's unit ([`geometry.md`](geometry.md)
-  § 3).
+**`project check` applies each rule of a physics above, and of its
+formulation**, and each study's pairing ([`projects.md`](projects.md)
+§ 3). It changes no file except a job's word, which any reader of a run
+writes once ([`jobs.md`](jobs.md) § 5.1).
 
-  Internally, each quantity has a canonical unit: SI, and degrees for
-  angles, so that a written angle stays exact. It is held as an exact
-  rational (§ 5.3). femkit converts each value into the units an engine's
-  definition declares before the engine's input writer is handed it, so no
-  engine converts one (§ 9.1). Unknown keys are refused. The grammar, the
-  unit table and the canonical units are [`core.md`](core.md) § 11's.
-- **Shown to a person.** A value is converted for a person only where it
-  is shown, at a surface. Each number is written by the one way, a complex
-  one as its real and imaginary parts, then the one unit, `1.5 - 0.25i V`
-  ([`core.md`](core.md) § 12, `number_text`). Which unit each value shows in is
-  said here alone:
-  - an observable's value, and a value a case holds, in the first of the
-    study's display units that measures its dimension (§ 5.1, `display`);
-  - a coordinate of an array, in the unit it was declared in (the one
-    store, above): with `dims = { x = "nm" }`, a coordinate the store holds as
-    `5e-09 m` shows as `5 nm`;
-  - a definition's value, in the unit it was declared in;
-  - an axis's value, as its study writes it, in its axis's unit;
-  - a validation's notice: its lengths, measured and asked alike, in its
-    frame's unit ([`validation.md`](validation.md) § 7; not built yet,
-    plan § 4, H).
-
-  Where no display unit measures a value's dimension, it shows in its
-  canonical unit, spelt as `coherent` spells it from the unit it was
-  declared in ([`core.md`](core.md) § 11).
-- **A value varying in space**, such as a source's density or a boundary's
-  value that changes along it, is written in one of two forms beside a
-  constant, where its field accepts that form
-  ([ADR 0027](../decisions/0027-the-translation.md) decision 3):
-  - **a field's formula**, `{formula = "rho0 * sin(pi*x/side) * sin(pi*y/side)"}`,
-    in femkit's one small grammar of the coordinates. Each coordinate is a
-    length from the origin of the component a study pairs the physics with,
-    as every coordinate here is. The formula may use the project's
-    definitions by name, `pi`, plain numbers, arithmetic and a closed list
-    of functions. Its dimension is worked out from its terms, and held to
-    the field's. Its grammar, its functions, how a dimension passes through
-    each, its refusals and how a case holds it are
-    [`core.md`](core.md) § 11.1's alone. femkit parses it, and never
-    evaluates it, neither itself nor as Python. Each engine's grammar
-    spells it in its engine's own form, by the engine's syntax table:
-    Elmer's MATC expression in its input; in NGSolve's tables, the form
-    femkit's library builds a CoefficientFunction from (§ 9.1);
-  - **data**: an array over the coordinates, with its unit. It is one of
-    two things:
-    - a definition whose function in `definitions.py` returns a DataArray
-      whose dimensions are each a coordinate, one or several of `x`, `y`
-      and, in 3-D, `z`. It is cited by its name, as any definition is;
-    - a netCDF file the person brings into the project's `data/` folder
-      ([`projects.md`](projects.md) § 2), `{data = "rho.nc", variable = "rho", sha256 = "…"}`.
-      It is in the one store's form: the variable's `units`, and each
-      coordinate a variable of its own with its `units` (§ 3, the one
-      store). It states no `schema` of femkit's, so its shape is the CF
-      conventions' alone, and the store's reader reads it as the one file
-      of the store femkit did not write.
-
-    **Its units are stated, and the core converts.** femkit reads the
-    variable's and each coordinate's `units` by the one reader. Beside the
-    data, the input writer is handed the factors: one from the data's unit
-    to the engine's, and one from each coordinate's unit to the engine's
-    length unit. Each is a converted parameter with its origin, as every
-    value is (§ 9.1). So no engine converts a unit of data either.
-
-    The data reaches the input writer as a reference to its file: the
-    person's file, or the study's kept values with its variable and the
-    case's point. Each is copied into the solve's folder as an input, as
-    what the person brings is ([`jobs.md`](jobs.md) § 2; § 9.1).
-    The engine's reader may take data in another form than the file:
-    Elmer's `DataToFieldSolver` reads a file of points `x y z value`. Then
-    the data itself is handed too, read by the core's one netCDF reader,
-    and the writer renders it into that form, as a file of its input. That
-    file is the person's input, rendered as every other value of the case
-    is. It is never a solver's output read.
-
-    Each engine interpolates the data onto its mesh. The input writer
-    records the interpolation among the parameters its input states
-    (§ 9.1).
-
-  **Which forms a field accepts** is declared on the field, in its
-  formulation. A parameter's `varying` lists the forms beside a constant it
-  takes: `["formula", "data"]` for electrostatics' `charge_density`. A
-  parameter that states none takes none (§ 4.3). **Checked when the part
-  is checked**, each of these is a finding at the field's key:
-  - a form the field does not accept;
-  - a field's formula refused by its grammar ([`core.md`](core.md)
-    § 11.1), or naming a coordinate the component's frame lacks (`z` in
-    2-D);
-  - an array a dimension of which is no coordinate of the frame, or whose
-    unit is not of the field's dimension;
-  - a coordinate whose `units` is missing or no length;
-  - a file whose SHA-256 differs. Its right value is the digest it has now.
-
-  A complex field's formula or array stands only where its field allows a
-  complex value.
-
-  A value varying in space, in either form, is not built yet (plan § 4, T,
-  slice 4). Until then a field takes a constant alone.
-- **Complex values follow the physics' convention.** A material's data is
-  converted from its source's convention when prep makes a case
-  ([`materials.md`](materials.md) § 6).
-- `project check` applies every rule of this table and of the formulation,
-  and each study's pairing ([`projects.md`](projects.md) § 3). It changes
-  no file except a job's word, which any reader of a run writes once
-  ([`jobs.md`](jobs.md) § 5.1).
-
-The Laplace square is the template `laplace_square`
+**The Laplace square** is the template `laplace_square`
 (`femkit/data/templates/laplace_square/`, [`projects.md`](projects.md)
 § 7). It is a square of side `side`. Its left side is held at 0 V, and its
 right side at `bias`. Its top and bottom are insulating. It is filled with
@@ -653,7 +640,7 @@ the project's own `vacuum`. Its project file and its physics, in short:
 ```toml
 # project.toml
 schema = 1
-description = "Laplace on a square: 0 V on the left, the bias on the right, insulated top and bottom"
+description = "Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating"
 components = ["square"]
 studies = ["potential_distribution"]
 
@@ -680,11 +667,137 @@ right = { kind = "potential", value = "bias" }
 sides = { kind = "insulating" }
 ```
 
-Its component's contract is [`geometry.md`](geometry.md) § 3's. It has
-`dimension = 2` and `unit = "m"`. Its `geometry.py` reads one definition,
-`side`, as `defs.frame.side`, in metres. Its groups
-are `domain = 2`, and `left`, `right` and `sides`, each `1`.
-`[assign.domain]` names `material = "vacuum"`.
+Its component's contract is [`geometry.md`](geometry.md) § 3's. Its frame
+has `dimension = 2` and `unit = "m"`. Its `geometry.py` reads one
+definition, `side`, as `defs.frame.side`, in metres. Its groups are
+`domain = 2`, and `left`, `right` and `sides`, each `1`. `[assign.domain]`
+names `material = "vacuum"`.
+
+### 3.6 Quantities, and the unit a value is shown in
+
+- **No physical quantity is written as text**, in the parts or the
+  materials: not a recipe's size, nor a condition's value. A quantity is
+  written in the one quantity form, [`core.md`](core.md) § 11's:
+  `{value, unit}`, such as `{value = 1, unit = "nm"}`, its number's type
+  the field's own, or the name of a definition.
+  - A value computed from others is a function in `definitions.py`
+    (§ 3.1).
+  - Only a typed value (§ 3.2) carries `type`.
+  - A job's resources keep the scheduler's spellings
+    ([`jobs.md`](jobs.md) § 2).
+  - The one text that is an expression is a field's formula. It is the
+    form of a value varying in space (§ 3.7), never a material's
+    dispersion model. Its quantities are the definitions it names, each by
+    its name. No string is evaluated as Python.
+  - An unknown key is refused ([`core.md`](core.md) § 2).
+- **A coordinate is a length with its unit.** A physics and a mesh recipe
+  serve any component. So a coordinate in them is measured from the
+  origin of the component a study pairs it with. Only the geometry
+  script's own numbers are bare, in its contract's unit
+  ([`geometry.md`](geometry.md) § 3).
+- **Each quantity is held exactly, and femkit converts it.** It is held as
+  an exact rational in its canonical unit, SI with angles in degrees, as
+  [`core.md`](core.md) § 11 holds it (§ 5.3). femkit converts each value
+  into the units an engine's definition declares before the engine's input
+  writer is handed it, so no engine converts one (§ 9.1).
+- **Shown to a person.** A value is converted for a person only where it
+  is shown, at a surface. Each number is written by the one way, a complex
+  one as its real and imaginary parts, then the one unit, `1.5 - 0.25i V`
+  ([`core.md`](core.md) § 12, `number_text`). Which unit each value shows
+  in is said here alone:
+  - an observable's value, and a value a case holds: the first of the
+    study's display units that measures its dimension (§ 5.1, `display`);
+  - a coordinate of an array: the unit it was declared in (§ 3.3). With
+    `dims = { x = "nm" }`, a coordinate the store holds as `5e-09 m` shows
+    as `5 nm`;
+  - a definition's value: the unit it was declared in;
+  - an axis's value: as its study writes it, in its axis's unit;
+  - a validation's notice: its lengths, measured and asked alike, in its
+    frame's unit ([`validation.md`](validation.md) § 7; not built yet,
+    plan § 4, H).
+
+  Where no display unit measures a value's dimension, it shows in its
+  canonical unit, spelt as `coherent` spells it from the unit it was
+  declared in ([`core.md`](core.md) § 11).
+- **Complex values follow the physics' convention.** A material's data is
+  converted from its source's convention when prep makes a case
+  ([`materials.md`](materials.md) § 6).
+
+### 3.7 A value varying in space
+
+**A value varying in space**, such as a source's density or a boundary's
+value that changes along it, is written in one of two forms beside a
+constant, where its field accepts that form
+([ADR 0027](../decisions/0027-the-translation.md) decision 3):
+
+- **a field's formula**, `{formula = "rho0 * sin(pi*x/side) * sin(pi*y/side)"}`,
+  in femkit's one small grammar of the coordinates. Each coordinate is a
+  length from the origin of the component a study pairs the physics with,
+  as every coordinate here is. The formula may use the project's
+  definitions by name, `pi`, plain numbers, arithmetic and a closed list
+  of functions. Its dimension is worked out from its terms, and held to
+  the field's. Its grammar, its functions, how a dimension passes through
+  each, its refusals and how a case holds it are
+  [`core.md`](core.md) § 11.1's alone. femkit parses it, and never
+  evaluates it, neither itself nor as Python. Each engine's grammar
+  spells it in its engine's own form, by the engine's syntax table:
+  Elmer's MATC expression in its input; in NGSolve's tables, the form
+  femkit's library builds a CoefficientFunction from (§ 9.1);
+- **data**: an array over the coordinates, with its unit. It is one of
+  two things:
+  - a definition whose function in `definitions.py` returns a DataArray
+    whose dimensions are each a coordinate, one or several of `x`, `y`
+    and, in 3-D, `z`. It is cited by its name, as any definition is;
+  - a netCDF file the person brings into the project's `data/` folder
+    ([`projects.md`](projects.md) § 2), `{data = "rho.nc", variable = "rho", sha256 = "…"}`.
+    It is in the one store's form: the variable's `units`, and each
+    coordinate a variable of its own with its `units` (§ 3.3). It states
+    no `schema` of femkit's, so its shape is the CF conventions' alone,
+    and the store's reader reads it as the one file of the store femkit
+    did not write.
+
+  **Its units are stated, and the core converts.** femkit reads the
+  variable's and each coordinate's `units` by the one reader. Beside the
+  data, the input writer is handed the factors: one from the data's unit
+  to the engine's, and one from each coordinate's unit to the engine's
+  length unit. Each is a converted parameter with its origin, as every
+  value is (§ 9.1). So no engine converts a unit of data either.
+
+  The data reaches the input writer as a reference to its file: the
+  person's file, or the study's kept values with its variable and the
+  case's point. Each is copied into the solve's folder as an input, as
+  what the person brings is ([`jobs.md`](jobs.md) § 2; § 9.1).
+  The engine's reader may take data in another form than the file:
+  Elmer's `DataToFieldSolver` reads a file of points `x y z value`. Then
+  the data itself is handed too, read by the core's one netCDF reader,
+  and the writer renders it into that form, as a file of its input. That
+  file is the person's input, rendered as every other value of the case
+  is. It is never a solver's output read.
+
+  Each engine interpolates the data onto its mesh. The input writer
+  records the interpolation among the parameters its input states
+  (§ 9.1).
+
+**Which forms a field accepts** is declared on the field, in its
+formulation. A parameter's `varying` lists the forms beside a constant it
+takes: `["formula", "data"]` for electrostatics' `charge_density`. A
+parameter that states none takes none (§ 4.3). **Checked when the part
+is checked**, each of these is a finding at the field's key:
+
+- a form the field does not accept;
+- a field's formula refused by its grammar ([`core.md`](core.md)
+  § 11.1), or naming a coordinate the component's frame lacks (`z` in
+  2-D);
+- an array a dimension of which is no coordinate of the frame, or whose
+  unit is not of the field's dimension;
+- a coordinate whose `units` is missing or no length;
+- a file whose SHA-256 differs. Its right value is the digest it has now.
+
+A complex field's formula or array stands only where its field allows a
+complex value.
+
+A value varying in space, in either form, is not built yet (plan § 4, T,
+slice 4). Until then a field takes a constant alone.
 
 ## 4. Formulations: families and step kinds
 
@@ -695,24 +808,23 @@ of it:
 - **a family**: the equations, their unknown, the properties they read, and
   the conditions and sources they allow. It is declared as data, one file
   per family, `femkit/data/formulations/<family>.toml`, with its science
-  document. A physics names its family (§ 3).
+  document. A physics names its family (§ 3.5).
 - **a step kind**: the kind of calculation, such as a static field, a field
-  at one frequency, the structure's resonances, or a field in time. It is
-  declared as data in one list, `femkit/data/step_kinds.toml`. A study's
-  step names a physics and a kind (§ 5.1), and the family must support that
-  kind.
+  at one frequency, or the structure's resonances. It is declared as data
+  in one list, `femkit/data/step_kinds.toml`. A study's step names a
+  physics and a kind (§ 5.1), and the family must support that kind.
 
-The person's decision: one physics file serves a frequency sweep and an
-eigenvalue study of the same structure. A new kind of calculation is a new
-step kind, never a copy of every physics file. Both lists are closed. What
-is not declared is refused, naming what is.
+So one physics file serves a frequency sweep and an eigenvalue study of
+the same structure. A new kind of calculation is a new step kind, never a
+copy of every physics file. Both lists are closed. What is not declared is
+refused, naming what is.
 
 ### 4.1 The family tree
 
 ```mermaid
 flowchart TB
     F["formulation family<br/>the equations · the unknown ·<br/>its science document"]
-    F --> K["step kinds it supports<br/>stationary · frequency ·<br/>eigenvalues · transient"]
+    F --> K["step kinds it supports<br/>stationary · frequency ·<br/>eigenvalues"]
     F --> P["material properties it reads<br/>(the property list)"]
     F --> C["condition, source and<br/>truncation kinds it allows"]
     F --> V["conventions it requires"]
@@ -725,20 +837,19 @@ flowchart TB
 | family | the equations | unknown | step kinds | science document | state |
 |---|---|---|---|---|---|
 | `electrostatics` | −∇·(ε∇φ) = ρ | potential φ, in H¹, in V | `stationary` | [`electrostatics.md`](../science/electrostatics.md) | built, as `electrostatics` |
-| `maxwell` | Maxwell's equations, time-harmonic | electric field **E**, in H(curl), in V/m | `frequency`; `eigenvalues` later | [`electromagnetics.md`](../science/electromagnetics.md) | not built (plan § 4, M9) |
+| `maxwell` | Maxwell's equations, time-harmonic | electric field **E**, in H(curl), in V/m | `frequency`, then `eigenvalues` (plan § 4, after M9) | [`electromagnetics.md`](../science/electromagnetics.md) | not built (plan § 4, M9) |
 
 A family is one physics. Several physics are joined by steps and couplings
-(§ 4.5), never by a family of their own. Families to come are added to this
-table as they are declared. None is named here before it is declared.
+(§ 4.5), never by a family of their own. Each declared family has its row
+here. A family to come is named here only with its plan item.
 
 ### 4.2 Step kinds — `femkit/data/step_kinds.toml`
 
 | kind | the calculation | the variable it supplies | what it produces, for a later step | state |
 |---|---|---|---|---|
 | `stationary` | a field that does not change in time | none | the field | built, as electrostatics' one kind |
-| `frequency` | a field oscillating at one frequency, the phasor of its convention | the frequency, or the vacuum wavelength, from a named definition | the field; absorbed power and the other derived quantities | not built (M9) |
-| `eigenvalues` | the frequencies and fields the structure supports without a source | none; it finds them | each mode: its frequency and its field | not built; named for the tree |
-| `transient` | a field in time | time | the field at each time | not built; named for the tree |
+| `frequency` | a field oscillating at one frequency, the phasor of its convention | the frequency, or the vacuum wavelength, from a named definition | the field; absorbed power and the other derived quantities | not built (plan § 4, M9) |
+| `eigenvalues` | the frequencies and fields the structure supports without a source | none; it finds them | each mode: its frequency and its field | not built (plan § 4, after M9) |
 
 Each kind states, as data, in `femkit/data/step_kinds.toml`:
 
@@ -754,6 +865,8 @@ The last two are each not declared yet (plan § 4, M9).
 
 ### 4.3 A family's declaration
 
+#### What a family states
+
 Each family states:
 
 - the unknown, its symbol, its function space and its unit: potential φ,
@@ -761,9 +874,10 @@ Each family states:
   is its science document's, written as each kind's `defines` writes a
   quantity (§ 9.1). The space is one an element family builds (§ 6.4);
 - the equation, with every symbol and unit defined near its first use, in
-  its science document (`docs/science/`: `electrostatics.md` for
+  its science document under `docs/science/`:
+  [`electrostatics.md`](../science/electrostatics.md) for
   `electrostatics`, [`electromagnetics.md`](../science/electromagnetics.md)
-  for `maxwell`);
+  for `maxwell`;
 - what each dimension means for it. For `electrostatics` in 2-D, that is
   per unit depth or axisymmetric. For `maxwell` in 2-D, it is TE or TM. It
   is chosen in the physics, never assumed;
@@ -774,71 +888,36 @@ Each family states:
   supply is refused ([`materials.md`](materials.md) § 6);
 - the condition, source and truncation kinds it allows, each with its
   parameters and their units. Each parameter states its `varying`: the
-  forms beside a constant it accepts, `formula` and `data` (§ 3; not built,
-  plan § 4, T). Each condition and source kind states the levels of group
-  it stands on, `levels` (below);
+  forms beside a constant it accepts, `formula` and `data` (§ 3.7; not
+  built yet, plan § 4, T, slice 4). Each condition and source kind states
+  the levels of group it stands on, `levels` (below);
 - the conventions a physics must choose;
+- each physical constant the equation uses, `constants`, such as
+  `vacuum_permittivity`. It is given to every engine as stated there,
+  never as an engine's own value;
 - the derived quantities it defines, such as **E**, **D**, energy density,
   Poynting flux and absorbed power, each in its science document;
-- its **benchmark set**, per step kind it supports (§ 6.3). Its benchmarks
-  are **easy problems whose exact answer is known**. Each is a project
-  holding:
-  - its study, which each engine solves on one stated, reasonable mesh. It
-    states under each engine's name what that engine chooses (a
-    truncation, say);
-  - an observables part reading it;
-  - its exact reference values.
+- its **benchmark set**, per step kind it supports (below).
 
-  The problems are chosen so that each row they prove is one an error
-  would show in. They are held for **accuracy**: each engine's result must
-  lie within the benchmark's tolerance of the exact answer. The
-  tolerance's basis is in its science section. (The person, 2026-11-28:
-  femkit guarantees accuracy on reasonable example designs. It never
-  predicts, fits or manages a convergence rate, which is the engine's work
-  and research; [ADR 0027](../decisions/0027-the-translation.md) decision
-  17.)
+Each property, condition, source and derived quantity also carries:
 
-  A solution that an engine's input writer reproduces, whatever it gets
-  wrong, proves nothing. φ = x on a square is reproduced exactly by linear
-  elements, and it does not depend on ε. So a set holds:
-  - a layered capacitor, for interfaces and ε. The elements hold its exact
-    solution, so only the solver's rounding remains;
-  - an easy problem whose source is a field's formula (§ 3): a smooth field
-    a reasonable mesh resolves, its exact answer known in closed form. It
-    is held to that answer within its stated tolerance, on its stated mesh.
-    This is the charged square (below);
-  - the same problem with its source given as data. It is held to the
-    exact answer within a tolerance that includes the interpolation's
-    error;
-  - for `maxwell` in the frequency kind: TE and TM cases in 2-D, a
-    reflection benchmark for each truncation, and a lossy, open problem
-    with a known answer. That last is scattering by a lossy sphere, against
-    its series solution, its absorbed power positive. So a wrong phasor
-    sign or truncation shows.
+- the one plain sentence a person reads beside it: a tooltip in the page,
+  a hint in a finding, a line of the format pages. A property's sentence
+  is the property list's, with what the formulation adds;
+- the section of the science document that defines it. Loading refuses a
+  section the document lacks.
 
-  A person who wants a convergence study writes a study with mesh sizes on
-  an axis, and computes it in their own script. femkit runs it as any
-  study.
+Each engine's map names its keys, a row for each (§ 6.1).
 
-Loading a formulation checks that each row any engine's map holds for it
-is exercised by at least one benchmark. A row that is not could never be
-proven, and is refused. Not built yet (plan § 4, checklist item 18): today
-the load check holds a benchmark's `exercises` to the formulation's kinds
-and properties, by name alone. It waits for benchmarks that name a kind's
-level, or its choice, where the kind has rows at more than one, since a
-map's rows are by level and choice. Built now, it would refuse both maps:
-no benchmark exercises `charge_density`, `surface_charge` or `normal_flux`
-yet.
+#### Where each condition and source kind stands
 
-**Where each condition and source kind stands** (the person, 2026-12-15:
-"those keywords are not applicable to volume at all and therefore should
-be an error rather than unsupported"). Each condition and source kind
-states, beside its `defines`, the levels of group it stands on, `levels`:
-one or more of the four level words, `body`, `boundary`, `two_below` and
-`three_below` ([`translation.md`](translation.md) § 4). They are the
-levels of group its science document gives it a meaning on: for
-electrostatics, [`electrostatics.md`](../science/electrostatics.md)
-§ 3.2. This is the one declaration of where a kind stands.
+Each condition and source kind states, beside its `defines`, the levels of
+group it stands on, `levels`: one or more of the four level words, `body`,
+`boundary`, `two_below` and `three_below`
+([`translation.md`](translation.md) § 4). They are the levels of group its
+science document gives it a meaning on: for electrostatics,
+[`electrostatics.md`](../science/electrostatics.md) § 3.2. This is the one
+declaration of where a kind stands.
 
 - **A kind on a group of another level is a mistake in the files.** Its
   equation gives it no meaning there, so no engine could write it. It is
@@ -849,8 +928,8 @@ electrostatics, [`electrostatics.md`](../science/electrostatics.md)
   dimension its component declares ([`geometry.md`](geometry.md) § 5). So
   the error is a fact of the files, as a group the component does not
   promise is ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)
-  decision 3, as the person amended it on 2026-12-15). Where on the
-  geometry a group lies, outside or between two bodies, stays unjudged.
+  decision 3, as amended). Where on the geometry a group lies, outside or
+  between two bodies, stays unjudged.
 - **A kind that fixes the unknown itself, on a body, holds the body
   whole.** A kind fixes the unknown itself where its `defines` names the
   unknown's symbol as its quantity, as electrostatics' `potential` names
@@ -863,7 +942,7 @@ electrostatics, [`electrostatics.md`](../science/electrostatics.md)
   conditions. The material findings, the cases and the writer input each
   take it from there ([`framework.md`](framework.md) § 5).
 - **One piece, one value.** Two groups that fix the unknown at different
-  values on one piece cannot both hold there; the groups check stops such
+  values on one piece cannot both hold there. The groups check stops such
   a run before the engine ([`geometry.md`](geometry.md) § 5.1 says which
   pieces each covers). Which groups a physics fixes, faces and bodies
   alike, is read by the same one function as the bodies it holds, and the
@@ -871,18 +950,88 @@ electrostatics, [`electrostatics.md`](../science/electrostatics.md)
 - Loading refuses a word that is no level, a kind stating no level, and a
   level written twice.
 
+#### Its benchmarks
+
+A family's benchmarks, a benchmark set per step kind it supports (§ 6.3), are
+**easy problems whose exact answer is known**. They are held for
+**accuracy**: each engine's result must lie within the benchmark's
+tolerance of the exact answer. The tolerance's basis is in its science
+section. femkit guarantees accuracy on reasonable example designs. It
+never predicts, fits or manages a convergence rate, which is the engine's
+work and research ([ADR 0027](../decisions/0027-the-translation.md)
+decision 17).
+
+**A benchmark runs a project.** It names one of femkit's project templates
+by its bare name (`project = "layered_capacitor"`,
+[`projects.md`](projects.md) § 7). The template holds:
+
+- its project file;
+- its component, with its geometry script;
+- its materials;
+- its physics;
+- its study, which each engine solves on one stated, reasonable mesh. It
+  states under each engine's name what that engine chooses (a truncation,
+  say);
+- the observables parts that read it.
+
+The benchmark itself states:
+
+- the kinds and properties it exercises;
+- a relative tolerance, whose basis is in its section of the science
+  document;
+- the exact value each observable of those parts must reproduce within
+  it: its accuracy;
+- the `study` it solves, where its template holds more than one study.
+  Where the template holds one, the benchmark names none.
+
+What a benchmark's reference rests on is a definition of its template:
+the layered capacitor's interface position is `interface` in its project
+file. So a test computes the reference from the template itself.
+
+`schema check` loads each benchmark's project. It refuses a project that
+`project check` faults. It refuses a reference that names no observable of
+those parts, or that is in another dimension than the observable's unit.
+
+**A benchmark set holds problems an error would show in.** Each row they
+prove is one an error would show in. A solution
+that an engine's input writer reproduces, whatever it gets wrong, proves
+nothing: φ = x on a square is reproduced exactly by linear elements, and
+it does not depend on ε. So a benchmark set holds:
+
+- a layered capacitor, for interfaces and ε. The elements hold its exact
+  solution, so only the solver's rounding remains;
+- an easy problem whose source is a field's formula (§ 3.7): a smooth
+  field a reasonable mesh resolves, its exact answer known in closed form.
+  It is held to that answer within its stated tolerance, on its stated
+  mesh. This is the charged square (below);
+- the same problem with its source given as data. It is held to the exact
+  answer within a tolerance that includes the interpolation's error;
+- for `maxwell` in the frequency kind: TE and TM cases in 2-D, a
+  reflection benchmark for each truncation, and a lossy, open problem with
+  a known answer. That last is scattering by a lossy sphere, against its
+  series solution, its absorbed power positive. So a wrong phasor sign or
+  truncation shows.
+
+**Every row of a map is exercised.** Loading a formulation checks that
+each row any engine's map holds for it is exercised by at least one
+benchmark. A row that is not could never be proven, and is refused. This
+check is not built yet (plan § 4, T, slice 5): the load check holds a
+benchmark's `exercises` to the formulation's kinds and properties, by name
+alone. A map's rows are by level and choice, so the check waits for
+benchmarks that name a kind's level, or its choice, where the kind has
+rows at more than one. Built as stated, it would refuse both maps: no
+benchmark exercises `charge_density`, `surface_charge` or `normal_flux`.
+
+**A convergence study is the person's.** A person who wants one writes a
+study with mesh sizes on an axis, and computes it in their own script.
+femkit runs it as any study.
+
+#### `electrostatics`, in its keys
+
 Here is `electrostatics` in its keys, in part. The whole file is
 `femkit/data/formulations/electrostatics.toml`, and every key is in
-[`../formats/definitions.md`](../formats/definitions.md).
-
-- Each property, condition, source and derived quantity carries the one
-  plain sentence a person reads beside it: a tooltip in the page, a hint in
-  a finding, a line of the format pages. A property's sentence is the property
-  list's, with what the formulation adds.
-- Each also carries the section of the science document that defines it.
-  Loading refuses a section the document lacks.
-- Each engine's map names its keys, a row for each (§ 6.1).
-- Its benchmark set is a table of its own here:
+[`../formats/definitions.md`](../formats/definitions.md). Its benchmark
+set is a table of its own:
 
 ```toml
 description = "the electrostatic potential: -div(eps grad phi) = rho"
@@ -893,7 +1042,7 @@ meanings = { 2 = ["per unit depth", "axisymmetric"], 3 = ["full"] }
 conventions = []
 
 [properties.relative_permittivity]               # a name of the property list (materials.md § 1)
-note = "a real, positive number"                 # what this formulation adds to the list's sentence
+note = "eps_r: a real, positive number"          # what this formulation adds to the list's sentence
 section = "1-terms-and-symbols"
 complex = false
 
@@ -908,6 +1057,7 @@ parameters.value = { unit = "V", description = "the potential the face or the bo
 description = "a free charge sits on the face (a conductor's surface, or a charged sheet); femkit writes the outgoing flux as -sigma"
 section = "3-conditions-on-a-face"
 levels = ["boundary"]                            # a face alone
+defines = { quantity = "n.D", normal = "outward", sign = -1 }   # n . D = -sigma
 parameters.value = { unit = "C/m^2", description = "sigma, the free charge per unit area on the face" }
 
 [derived.electric_field]
@@ -926,7 +1076,7 @@ tolerance = 1e-9
 potential_middle = { value = 0.8, unit = "V" }            # 4/5 V
 energy_low = { value = 5.666680204032e-12, unit = "J/m" }
 
-[benchmarks.charged_square_formula]                       # with T (plan § 4, T)
+[benchmarks.charged_square_formula]                       # not built yet (plan § 4, T, slice 4)
 description = "the charged square: a smooth charge through the Laplace square, written as a field's formula"
 section = "92-charged_square-a-smooth-charge-through-the-square"
 project = "charged_square"
@@ -942,77 +1092,62 @@ potential_quarter = { value = 0.75, unit = "V" }               # 3/4 V
 `charged_square_array` and `charged_square_file` are the same, with
 `study` `array` and `file`. They exercise `data` in place of `formula`.
 
-- **`constants`**: each physical constant the equation uses, such as
-  `vacuum_permittivity`. It is given to every engine as stated there, never
-  as an engine's own value.
-- **A benchmark** names one of femkit's project templates by its bare name
-  (`project = "layered_capacitor"`, [`projects.md`](projects.md) § 7). The
-  template holds its project file, its component with its geometry script,
-  its materials, its physics, its study, and the observables parts that
-  read it. The benchmark also states:
-  - the kinds and properties it exercises;
-  - a relative tolerance, whose basis is in its section of the science
-    document;
-  - the exact value each observable of those parts must reproduce within
-    it: its accuracy.
+#### The charged square
 
-  `schema check` loads each project. It refuses a project that
-  `project check` faults. It refuses a reference that names no observable
-  of those parts, or that is in another dimension than the observable's
-  unit. Where a template holds more than one study, each benchmark of it
-  names the `study` it solves. Where it holds one, the benchmark names
-  none.
-- **The charged square** is the template `charged_square`
-  ([`projects.md`](projects.md) § 7). It is the Laplace square: side
-  s = 1 m, its left side held at 0 V and its right at 1 V, its top and
-  bottom insulating, vacuum. A charge density runs through it,
-  ρ = ε₀ (2π²/s²) (1 V) sin(πx/s) cos(πy/s). So the exact potential is
-  φ = (1 V)(x/s + sin(πx/s) cos(πy/s)). It meets both held sides, and its
-  normal derivative vanishes on the insulating ones. Its observables are
-  the potential at (s/2, s/4), (1/2 + √2/2) V, and at (s/4, s/4), 3/4 V.
+**The charged square** is the template `charged_square`
+([`projects.md`](projects.md) § 7). It is the Laplace square: side
+s = 1 m, its left side held at 0 V and its right at 1 V, its top and
+bottom insulating, vacuum. A charge density runs through it,
+ρ = ε₀ (2π²/s²) (1 V) sin(πx/s) cos(πy/s). So the exact potential is
+φ = (1 V)(x/s + sin(πx/s) cos(πy/s)). It meets both held sides, and its
+normal derivative vanishes on the insulating ones. Its observables are
+the potential at (s/2, s/4), (1/2 + √2/2) V, and at (s/4, s/4), 3/4 V.
 
-  Its three studies, each one benchmark, solve it on one mesh of size
-  0.1 m, with first-order elements:
-  - `formula`: ρ is a field's formula, `rho0 * sin(pi*x/side) * cos(pi*y/side)`.
-    Its amplitude `rho0` is a definition computed in `definitions.py`;
-  - `array`: ρ is the definition `rho_grid`, a DataArray on a regular
-    101 × 101 grid over the square, its ends included;
-  - `file`: the same grid, as a netCDF file of the template's `data/`.
+Its three studies, each one benchmark, solve it on one mesh of size
+0.1 m, with first-order elements:
 
-  **Its tolerance's basis** was measured 2026-11-28 on that mesh (Gmsh
-  4.15.2, 144 nodes, 246 triangles). The runs used ε = 1 in place of ε₀,
-  since the problem is linear in it. The errors were:
-  - Elmer 26.2, its source the MATC expression of § 6.1: −1.9e-2 V at
-    (s/2, s/4), and −8.2e-3 V at (s/4, s/4). On a mesh of 0.05 m they are
-    smaller, −3.9e-3 and −2.8e-3. So the error is the mesh's, and not a
-    spelling's;
-  - NGSolve 6.2.2606, its source a CoefficientFunction: −1.0e-2 V and
-    −1.8e-3 V.
+- `formula`: ρ is a field's formula, `rho0 * sin(pi*x/side) * cos(pi*y/side)`.
+  Its amplitude `rho0` is a definition computed in `definitions.py`;
+- `array`: ρ is the definition `rho_grid`, a DataArray on a regular
+  101 × 101 grid over the square, its ends included;
+- `file`: the same grid, as a netCDF file of the template's `data/`.
 
-  The largest, 1.6e-2 relative, is held under 3e-2 with room. A misspelt
-  formula, by contrast, moves the potential by tenths of a volt: a sign, a
-  factor π², a sine for a cosine. NGSolve's figures were measured on Gmsh's
-  mesh. NGSolve's route meshes with Netgen ([`mesh.md`](mesh.md)
-  § 3). So its accuracy on its own mesh of 0.1 m was measured again with
-  the route, on 2026-12-17, NGSolve 6.2.2606: Netgen's mesh of the unit
-  square at a size of 0.1 m (136 nodes, 230 triangles), first-order
-  elements, ε = 1, the source a CoefficientFunction. The errors were
-  −1.15e-2 V at (s/2, s/4) and −3.2e-3 V at (s/4, s/4); the largest,
-  9.5e-3 relative, lies under 3e-2. So the tolerance is held. On Netgen's
-  mesh of 0.05 m they are −1.3e-3 V and −1.4e-3 V. The run through
-  femkit's chain comes with the template (plan § 4, T, slice 4).
+**Its tolerance's basis** was measured on that mesh, Gmsh 4.15.2's: 144
+nodes, 246 triangles. The runs used ε = 1 in place of ε₀, since the
+problem is linear in it. The errors were:
 
-  Given as data, NGSolve's `VoxelCoefficient` on the 101 × 101 grid gave
-  −1.02e-2 V at (s/2, s/4). The interpolation added 1.2e-4 V, within the
-  same tolerance. Elmer's reader of data is not run yet (§ 6.1). The data
-  benchmarks hold it to the same tolerance once it is run, and to a wider
-  one only on that measurement. Its section of the science document states
-  this basis.
+- Elmer 26.2, its source the MATC expression of § 6.1: −1.9e-2 V at
+  (s/2, s/4), and −8.2e-3 V at (s/4, s/4). On a mesh of 0.05 m they are
+  smaller, −3.9e-3 and −2.8e-3. So the error is the mesh's, and not a
+  spelling's;
+- NGSolve 6.2.2606, its source a CoefficientFunction: −1.0e-2 V and
+  −1.8e-3 V.
 
-  A boundary's value given as a field's formula is exercised by no
-  benchmark yet. So no engine declares that form, and no condition's
-  `value` accepts it (the check of the rows, above). The template, its
-  benchmarks and its section are not built (plan § 4, T).
+The largest, 1.6e-2 relative, is held under 3e-2 with room. A misspelt
+formula, by contrast, moves the potential by tenths of a volt: a sign, a
+factor π², a sine for a cosine.
+
+NGSolve's figures above were measured on Gmsh's mesh, and NGSolve's route
+meshes with Netgen ([`mesh.md`](mesh.md) § 3). So its accuracy was also
+measured on its route's own mesh, with NGSolve 6.2.2606: Netgen's mesh of
+the unit square at a size of 0.1 m (136 nodes, 230 triangles),
+first-order elements, ε = 1, the source a CoefficientFunction. The errors
+were −1.15e-2 V at (s/2, s/4) and −3.2e-3 V at (s/4, s/4). The largest,
+9.5e-3 relative, lies under 3e-2, so the tolerance holds. On Netgen's mesh
+of 0.05 m they are −1.3e-3 V and −1.4e-3 V. The run through femkit's chain
+comes with the template (plan § 4, T, slice 4).
+
+Given as data, NGSolve 6.2.2606's `VoxelCoefficient` on the 101 × 101 grid
+gave −1.02e-2 V at (s/2, s/4). The interpolation added 1.2e-4 V, within
+the same tolerance. Elmer's reader of data is not run yet (§ 6.1; plan
+§ 4, T, slice 4). The data benchmarks hold it to the same tolerance once
+it is run, and to a wider one only on that measurement.
+
+A boundary's value given as a field's formula is exercised by no benchmark
+yet. So no engine declares that form, and no condition's `value` accepts
+it (the check of every row, above). The template, its benchmarks and its
+section of the science document, which states this basis, are not built
+yet (plan § 4, T, slice 4).
 
 ### 4.4 Extending the tree
 
@@ -1037,19 +1172,20 @@ Several physics in one engine are solved in one study, whose steps one
 engine solves together (§ 5.1). They are solved in one of two ways, each
 declared as data:
 
-- **In turn.** A study's steps are named, and each solves one physics. A
-  step takes from another what that step produced, by its name, in its
-  `takes_from`. It takes what the other step's kind declares it produces
-  (§ 4.2), and what its own family declares it can accept. For example,
-  the `thermal` step takes the `optics` step's absorbed power density from
-  it, as its heat source. A step runs after every step it takes from. The
-  order the file writes them in means nothing. femkit settles the order:
-  each step after every step it takes from, and steps that take nothing
-  from each other by their names' order. One function of the models
-  domain, beside the check of each hand-off, gives it, built with a second
-  step (plan § 4, M9). The order inside steps repeated in a circle is
-  settled with repeated steps. (`takes` is used only for what an
-  observable or an output translator takes.)
+- **In turn.** A study's steps are named, and each solves one physics.
+  - A step takes from another what that step produced, by its name, in its
+    `takes_from`. It takes what the other step's kind declares it produces
+    (§ 4.2), and what its own family declares it can accept. For example,
+    the `thermal` step takes the `optics` step's absorbed power density
+    from it, as its heat source. The word `takes` is kept for what an
+    observable or an output translator takes.
+  - A step runs after every step it takes from. The order the file writes
+    them in means nothing. femkit settles the order: each step after every
+    step it takes from, and steps that take nothing from each other by
+    their names' order. One function of the models domain gives it, beside
+    the check of each hand-off, and it is built with a second step (plan
+    § 4, M9). The order inside steps repeated in a circle is settled with
+    repeated steps.
 
   ```toml
   [steps.optics]
@@ -1062,15 +1198,16 @@ declared as data:
   takes_from = { heat_source = "optics.absorbed_power_density" }   # a step's name, then what its kind produces
   ```
 
-  femkit checks each hand-off before anything runs. The step taken from
-  exists, its kind produces the quantity, and the quantity's dimension is
-  what the later family accepts. Steps that take from each other in a
-  circle are refused, unless the study repeats them (next sentence). The
-  later result may need to feed back, as when the temperature changes the
-  metal's permittivity. Then the study repeats its steps in turn, until the
-  change between two rounds is below the tolerance it states. It says how
-  many rounds it allows. Once repeated steps are built, it also states the
-  loop's method and its relaxation (plan § 4, after M9).
+  - femkit checks each hand-off before anything runs. The step taken from
+    exists, its kind produces the quantity, and the quantity's dimension
+    is what the later family accepts.
+  - Steps that take from each other in a circle are refused, unless the
+    study repeats them. The later result may need to feed back, as when
+    the temperature changes the metal's permittivity. Then the study
+    repeats its steps in turn, until the change between two rounds is
+    below the tolerance it states. It says how many rounds it allows. Once
+    repeated steps are built, it also states the loop's method and its
+    relaxation (plan § 4, after M9).
 - **Together.** Physics whose equations must be solved in one system are
   joined in one step by **couplings**. Each coupling is declared as data,
   `femkit/data/couplings/<coupling>.toml`. It states:
@@ -1093,25 +1230,28 @@ declared as data:
   physics lies on its own groups, so heat may reach into a substrate that
   optics never sees. A material carries every property each physics reads,
   from the one property list ([`materials.md`](materials.md) § 1). A case
-  holds every step, its physics and its couplings (§ 5.3).
-- **How an engine runs them.** Each engine runs a study's steps its own
-  way, from the same list: Elmer by a numbered solver section for each, in
-  order; NGSolve by femkit's main loop, which solves each step by one call
-  and feeds each step's fields to the steps that take them
-  ([`translation.md`](translation.md) § 12.2;
-  [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)).
-- **A step on a mesh of its own** is not decided (plan § 4, after M9;
+  holds every step, its physics and its couplings (§ 5.3). Whether a step
+  may have a mesh of its own is open (plan § 4, after M9;
   [ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)
   decision 4).
+- **How an engine runs them.** Each engine runs a study's steps its own
+  way, from the same list ([`translation.md`](translation.md) § 12.2;
+  [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)):
+  - Elmer, by a numbered solver section for each, in order;
+  - NGSolve, by femkit's main loop, which solves each step by one call and
+    feeds each step's fields to the steps that take them.
 - **Engines** declare which couplings they support, as they declare
   families and step kinds (§ 6.1). A study asking for one that the engine
   solving it lacks is a line with its outcome.
 - **Across engines, studies.** Physics solved together, as tightly coupled
   equations, are steps of one study, solved by one engine, on its one mesh.
   Nothing couples two engines inside a study. Physics in different engines
-  are different studies. One study may take a result of another study as an
-  input, case by case. Studies may feed each other in a loop until they
-  settle. This is stated where the studies are organized
+  are different studies.
+  - One study may take a result of another study as an input, case by
+    case.
+  - Studies may feed each other in a loop until they settle.
+
+  This is stated where the studies are organized
   ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
   decision 2). It is not built (plan § 4, after M9). Until then a study
   takes no other study's result.
@@ -1119,8 +1259,8 @@ declared as data:
   the step taken from is another of the study's, that its formulation
   derives the quantity, and that no steps take from each other in a circle.
   **Not built yet**: what a family accepts from another, couplings and
-  repeated steps (plan § 4, after M9). The first multiphysics declared are
-  two, each with its science document and benchmarks:
+  repeated steps (plan § 4, after M9). The first multiphysics to be
+  declared are two, each with its science document and benchmarks:
   - electromagnetic heating: an optics step's absorbed power taken by a
     heat step, in turn;
   - Joule heating: a coupling of electric and thermal physics in one
