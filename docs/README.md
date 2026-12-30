@@ -316,7 +316,8 @@ Moving or merging a document is a review, not a file move:
   a run script's among them, enters an environment.
 - [`contracts/projects.md`](contracts/projects.md) — the projects root and
   femkit's demos in it, a project's tree and parts, addresses, the one door
-  every read and write passes through, and the check frame.
+  every read and write passes through, the check frame, what femkit writes
+  into a project, and the states of a part.
 - [`contracts/materials.md`](contracts/materials.md) — the property list, the
   material format, the global and local libraries, a property's data for a
   case, importers.

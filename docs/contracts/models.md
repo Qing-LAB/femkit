@@ -3367,7 +3367,7 @@ own.
     [`web.md`](web.md) § 7.6; not built yet, plan § 4, H);
   - each translator of the project's, after the studies and before the
     observables parts that read what it gives ([`projects.md`](projects.md)
-    § 3);
+    § 4);
   - each observables part, after the studies it reads;
   - each analysis.
 
