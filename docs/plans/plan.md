@@ -299,7 +299,7 @@ has not given yet; such an item is built only after it.
     and E1, one document at a time. Among them is `design.md`'s execution
     row, which names the earlier tool as an origin. Where a rewrite takes
     out the person's words, a decision whose reason no ADR records gets it
-    in an ADR. Four are known:
+    in an ADR. These are known:
     - an error in a reading part or in a project's translator refusing
       prep, with a form no chain of translators reaches being an error
       (`workflow.md` §§ 2.4, 6);
@@ -307,7 +307,29 @@ has not given yet; such an item is built only after it.
     - the generated pages named and marked as generated, so that they do not
       mislead (`definitions.md` § 2.3);
     - `config.toml` holding femkit's own behaviours alone, never a value a
-      project, a study or a job needs (`config.md` § 3.1).
+      project, a study or a job needs (`config.md` § 3.1);
+    - the environments' own decisions:
+      - a changed recipe rebuilding the environment (`envs.md` § 2.1);
+      - pip installing an opt-in record and a project's pip package
+        (`envs.md` § 3.2);
+      - a GPU environment made from its plain environment's file
+        (`envs.md` § 3.5);
+      - the development tools opt-in, Playwright by pip, and
+        `env bootstrap --with-dev-tools` installing every environment that
+        declares some (`envs.md` § 3.7);
+      - an install's plan naming the opt-in items it leaves out
+        (`envs.md` § 3.7);
+      - one door: every process started clean, through one framework
+        (`envs.md` § 5);
+      - the manager keeping what it manages while the recipe decides, and
+        the person's pip and npm settings set aside (`envs.md` § 5.3);
+      - no entry lines where the `femkit` command is on the path
+        (`envs.md` § 7.3);
+      - the shell setting up the frame, and Python doing the rest
+        (`envs.md` § 8); ADR 0028 decision 1 quotes the person's words
+        only for the home's rule;
+      - the manager asked for even when only one is found
+        (`envs.md` § 8.1).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -315,7 +337,8 @@ has not given yet; such an item is built only after it.
     With it, every note in code that states a tool's behaviour without the
     tool's version is held to `conventions.md` § 3. Among them:
     - the `killed` notes of `elmer.toml` and `ngsolve.toml`, GCC's and
-      NVCC's words, and `test_bootstrap.py`'s `NVCC_KILLED`;
+      NVCC's words, which `envs.md` § 2.3 quotes too, and
+      `test_bootstrap.py`'s `NVCC_KILLED`;
     - the `killed` field's description and notes in
       `definitions/models.py`;
     - `elmer/parser.py`'s module note;

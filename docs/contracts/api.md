@@ -932,7 +932,7 @@ written by [`../README.md`](../README.md) § 3.2.
   line, indented, with prose after `#`.
   - A printed command is one a person can paste: `femkit …`, the command
     `env bootstrap` writes and links ([`envs.md`](envs.md) § 8.3). femkit
-    itself is never installed.
+    itself is never installed ([`envs.md`](envs.md) § 8).
   - Contracts write commands the same way, or leave out the leading
     `femkit` (`env install NAME`) where the context makes it plain.
 - **A refusal** is `[group verb] refused: <reason>`, and `next -- instead:`
