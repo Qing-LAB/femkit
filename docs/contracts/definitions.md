@@ -119,7 +119,7 @@ are.
 **A formulation states femkit's convention**, the one its translation
 starts from: each condition and source kind's `defines`, which writes out
 the quantity it fixes, the normal it is taken along and the sign its value
-takes ([`models.md`](models.md) § 9.1;
+takes ([`translation.md`](translation.md) § 7.1;
 [ADR 0027](../decisions/0027-the-translation.md) decision 24).
 
 ## 2. Schemas

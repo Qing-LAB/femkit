@@ -78,7 +78,7 @@ and the states it reports
     right layer a body held at 1 V with no material, each node within
     round-off of φ = min(2x, 1) on both sides of the face between the
     layers (`tests/engine/test_calculations.py`;
-    [`models.md`](models.md) § 9.1).
+    [`translation.md`](translation.md) § 14.7).
   - **The layered capacitor's benchmark, in each engine**, made the same
     way to `result show`: the template as it ships, its five observables
     computed by its own scripts from `form/nodes`, each within the
@@ -108,8 +108,7 @@ and the states it reports
     - NGSolve's solve entry, running femkit's main loop with femkit's
       library for NGSolve and its electrostatics module: the Laplace square
       solved to its exact field at every node, and a run that an error ends
-      recording it ([`translation.md`](translation.md) § 12;
-      [`models.md`](models.md) § 9.1);
+      recording it ([`translation.md`](translation.md) §§ 12, 14.3);
     - the programs for the person's Python: the one store's writer in
       `model_prep`, the check of an array a function returns in
       `toolbox`, and a project's computed definitions as `project check`
@@ -120,7 +119,7 @@ and the states it reports
       [`workflow.md`](workflow.md) § 2.4).
   - **Each engine's parser**, in the environment its stage runs it in: its
     read on the read fixtures it declares; and NGSolve's write, status and
-    read around its main loop ([`models.md`](models.md) § 9.1).
+    read around its main loop ([`translation.md`](translation.md) § 13.6).
   - **An environment's own check**, run as `env validate` runs it, its
     records kept in the test's own folder ([`envs.md`](envs.md) § 6.2).
 - **The web tier's browser tests** (`tests/web/test_canvas.py`,

@@ -548,7 +548,7 @@ An operation that changes something runs in three steps:
      facts, returns the form of its input, and reads and writes no file.
      femkit renders that form as text and checks it, so the plan holds the
      solver's input it would write, byte for byte, and its preview shows it
-     ([`models.md`](models.md) § 9.1;
+     ([`translation.md`](translation.md) § 7;
      [ADR 0027](../decisions/0027-the-translation.md) decision 4).
 
    **What a plan rests on.** An operation whose plan rests on facts declares

@@ -324,8 +324,8 @@ Netgen's shapes ([`mesh.md`](mesh.md) § 3).
 ([`translation.md`](translation.md) § 4). The map's row for the group's
 level decides what an engine's input writes on it
 ([`translation.md`](translation.md) § 6.2). What the writer input holds of
-each group is [`models.md`](models.md) § 9.1's, and what prep does with
-each line is § 7 there.
+each group is [`translation.md`](translation.md) § 7.1's, and what prep does
+with each line is [`models.md`](models.md) § 7's.
 
 ### 5.1 Groups that share a piece
 
@@ -518,8 +518,8 @@ pattern, in which `+` has a meaning of its own. So the library escapes each
 region's name, as Python's `re.escape` does, and joins them by `|`:
 `mesh.Boundaries("sides|bottom_a\+sides")` (measured with NGSolve
 6.2.2606, above). What each of its functions does on a shared piece, by the
-meaning above, is [`models.md`](models.md) § 9.1's. Elmer needs no such
-step: ElmerGrid keeps a shared boundary piece under each group by itself,
+meaning above, is [`translation.md`](translation.md) § 14.3's. Elmer needs no
+such step: ElmerGrid keeps a shared boundary piece under each group by itself,
 as measured.
 
 ## 6. Importing a CAD file

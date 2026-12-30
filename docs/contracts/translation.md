@@ -3,13 +3,23 @@
 **Role:** contract
 **Status:** current; what is not built yet is marked so
 **Authority:** how `study match` and `study prep` turn your engine-neutral
-files into one engine's instructions. It decides the four parts of that
-work, the folders and file names they use, their naming rules, and the
-outcome of each line you wrote: written, or lacked by the engine. It
-decides what an engine's folder holds and how it loads, and femkit's one
-program package, shared by every engine whose input is a program. It also
-decides how your scripts read values (`defs`), how femkit offers those
-names while you edit, and how the mechanism is extended.
+files into one engine's instructions, and how each engine's run and
+results are read back. It decides:
+
+- the four parts of that work, the folders and file names they use, their
+  naming rules, and the outcome of each line you wrote: written, or lacked
+  by the engine;
+- what an engine's folder holds and how it loads;
+- the writer input, the form an engine's grammar returns, and how femkit
+  renders and checks it;
+- each engine's parser: its one API, its reading of a run, the run-status
+  record and its read into the standard form;
+- femkit's one program package, shared by every engine whose input is a
+  program;
+- femkit's library for NGSolve, and what each engine was measured to do
+  with its input, its log and its results;
+- how your scripts read values (`defs`), how femkit offers those names
+  while you edit, and how the mechanism is extended.
 
 ## The translation layer on one page
 
@@ -37,8 +47,8 @@ run; and the results, read into femkit's one form.
 - one writer, which spells the map's lines as the engine's input (§ 7);
 - one runner: the command the writer names, run by the solve's job, and
   the reader of its log, which says how the run went
-  ([`models.md`](models.md) § 9.1);
-- one reader of its results ([`models.md`](models.md) § 9.1).
+  (§ 13.3);
+- one reader of its results (§ 13.5).
 
 An engine whose input is a program, as NGSolve's, brings its library too,
 which femkit's one main loop runs (§ 12).
@@ -133,7 +143,7 @@ What `study prep --engine E` does for each case:
    negation in its syntax, NGSolve's tables holding the negated number. The
    comment above each line names its value's origin and femkit's
    convention. femkit checks the text it wrote
-   ([`models.md`](models.md) § 9.1).
+   (§ 7.7).
 6. It records each line's outcome in the stage's record (§ 5), and writes
    the values each stage's scripts read (§ 9).
 
@@ -165,7 +175,7 @@ the next is declared data, applied by one generic program:
 | the mesh recipe | the mesher's own calls | the mesher's program, in its tool's terms, and your own options of that mesher, as written ([`mesh.md`](mesh.md) § 1) | the mesher's program ([`mesh.md`](mesh.md) § 3) |
 | physics, materials and numerics | the engine's input | the engine's map | the match ([`models.md`](models.md) § 6.2), then the engine's grammar, `write` |
 | your own options of the engine | the engine's input, as written | the study's table named after the engine ([`models.md`](models.md) § 5.1); its places, `engine.toml` (§ 6.4) | the match hands them on, and the grammar places them (§ 7) |
-| the engine's result files | femkit's standard form | the standard form's declaration, in `artifacts.toml` | the engine's parser, `read` ([`models.md`](models.md) § 9.1) |
+| the engine's result files | femkit's standard form | the standard form's declaration, in `artifacts.toml` | the engine's parser, `read` (§ 13.5) |
 | the case's values | your scripts | the values each script reads (§ 9) | `defs` |
 
 Two of these layers are code by nature. A mesher's program turns the recipe
@@ -435,7 +445,7 @@ which levels and choices these are.
 
 | field | holds | required |
 |---|---|---|
-| `section` | the section of the engine's input the line goes in: one of its input's sections (§ 6.4). The grammar places it for the line's step, physics and group: Elmer numbers it, `Boundary Condition 2`; NGSolve's names its step, physics and group, `steps.potential.electrostatics.fixed.left`, and its own name says how femkit's library applies the value ([`models.md`](models.md) § 9.1) | on every row but one the engine lacks |
+| `section` | the section of the engine's input the line goes in: one of its input's sections (§ 6.4). The grammar places it for the line's step, physics and group: Elmer numbers it, `Boundary Condition 2`; NGSolve's names its step, physics and group, `steps.potential.electrostatics.fixed.left`, and its own name says how femkit's library applies the value (§ 14.3) | on every row but one the engine lacks |
 | `keyword` | the engine's keyword: for NGSolve, the key in its section, such as `value` | where the line spells a value or a word |
 | `word` | the engine's own word for a choice, written as the engine writes its words | for a choice the engine spells as a word |
 | `sign` | `1`, or `-1` where the engine's keyword takes femkit's value negated | with `keyword` and a value |
@@ -497,7 +507,7 @@ which levels and choices these are.
   of what it is written for: Elmer's `Simulation` once for the case, its
   `Boundary Condition` once for each group that has one. These four words
   are one closed list, held once with the form of an engine's input,
-  `femkit/programs/engines/form.py` ([`models.md`](models.md) § 9.1), which the
+  `femkit/programs/engines/form.py` (§ 7.4), which the
   map's schema model and the tables' layout read. It is never called a
   level, which is a group's (§ 4). For an engine whose input is a program,
   the sections, each with what it is written for, have one home, the
@@ -505,7 +515,7 @@ which levels and choices these are.
   them (§ 12). The loader reads that layout to check each row's section;
 - `states` and `forbids`: what every input states, and what no input
   states. femkit's check of the rendered input holds both
-  ([`models.md`](models.md) § 9.1);
+  (§ 7.7);
 - `formulations`: the formulations it solves;
 - `options`: the help line of the study's table named after the engine,
   where it takes options of your own ([`models.md`](models.md) § 5.1).
@@ -587,13 +597,205 @@ held back with that reason.
 
 ## 7. The grammar
 
-The grammar is the engine's parser's `write`
-([`models.md`](models.md) § 9.1). Its **writer input** is the lines the
-match gives: the case's values, each with its row, the fixed lines and the
-defaults; and, in one field, `options`, your own options of the engine,
-each with its place, its name, its value as written, its group where its
-place is written for each group, and its origin. It returns the form of
-the engine's input, which femkit renders and checks.
+The grammar is the engine's parser's `write` (§ 13.1), also called "the
+input writer". It spells the lines the match gives for a
+case, its **writer input** (§ 7.1). It returns the **form** of the
+engine's input (§ 7.4). femkit renders the form as text (§ 7.6) and
+checks that text (§ 7.7). Prep's stages step runs all three in its plan,
+once for each input it would write, and nowhere else
+([`models.md`](models.md) § 9.3).
+
+```mermaid
+flowchart LR
+  match["the match<br/>each line's row applied"] -->|"the writer input"| write["the grammar<br/>the parser's write"]
+  write -->|"the form"| render["femkit's renderer"]
+  render -->|"the text, and femkit's list of its lines"| check["femkit's check"]
+  check -->|"the text it read"| plan["prep's plan<br/>apply writes that text"]
+```
+
+### 7.1 The writer input
+
+The writer input is one fixed set of facts, the same for every engine,
+`form.WriterInput` ([ADR 0027](../decisions/0027-the-translation.md)
+decision 4). The match builds it from the case and the engine's map
+([`models.md`](models.md) § 6.2).
+
+- Every value is **in its row's unit, with its row's sign**. femkit's one
+  converter of units converts it ([`core.md`](core.md) § 11), as the
+  engine's `lengths` says (§ 6.4).
+- Each value is a **parameter** with its **row** and its **origin**. The
+  origin is the address of the field that states it and, where that field
+  names a definition, the definition's:
+  `physics:electrostatics:conditions.right.value` from
+  `project:definitions.bias`.
+- A parameter no field states has the engine's declared default as its
+  origin, with why the default holds.
+- An origin's words and a default's reason are femkit's sentences. The
+  input carries them above each line, and the solve's writer input holds
+  neither ([`workflow.md`](workflow.md) § 4).
+
+What an engine cannot use, it leaves unread. That is never a branch of the
+framework.
+
+| it holds | what |
+|---|---|
+| the case | Every value of the case that the physics, the materials and the numerics name, converted. |
+| the steps | The steps the solve solves, in their order, each with its kind and its physics. |
+| the materials | Each assigned group's properties, taken at the case. |
+| the conditions and sources | Each condition and source the physics states, in femkit's convention. |
+| the rows | Each line's row, as the match found it. |
+| the fixed lines | Each line the engine's map writes whatever the case states, with its reason (§ 6.3). |
+| the groups | Each group the physics and the assignment name, with its dimension and its level. |
+| the numerics | The element's family and its degree, and the linear solver's kind and its tolerance. |
+| the engine's own options | Each option the study states in its table named after the engine. |
+| the mesh | The name the solve's run reads its mesh by, with the mesh's geometry order. |
+| what it writes | Each artifact type the engine's map says a solve of the formulation writes, with its file. |
+| the engine's defaults | Each parameter its input reads that no field states, with its declared default and why it holds (§ 6.3). |
+| the engine's syntax | Its syntax table for a field's formula, which is not built yet (plan § 4, T, slice 4). |
+
+**The case.** Every value of `case.json` ([`models.md`](models.md) § 5.3)
+that the physics, the materials and the numerics name is handed, converted
+([ADR 0032](../decisions/0032-one-job-per-case.md) decision 1).
+
+- Each is taken at the set of its loop the input is written for, or at
+  each set (§ 7.2).
+- Its dimension's meaning is handed with the row of its choice.
+- A field's formula is handed as its tree, converted by the core, with its
+  operators ([`core.md`](core.md) § 11.1).
+- Data is handed as a reference to its file, with the factors from its
+  unit and its coordinates' units to the engine's, and, where the engine's
+  reader takes another form, with the data itself
+  ([`models.md`](models.md) § 3.7). The reference names the file by its
+  name in the solve's folder, where it is copied as an input.
+- The component's frame is handed with **the coordinates' scaling**, the
+  factor from the frame's unit to metres. It is one converted value, its
+  origin the frame's `unit`, since the engine's mesh is in the frame's
+  unit. Elmer is told it, and NGSolve writes its exported coordinates by it
+  (§§ 6.4, 12.5).
+
+**The steps.** The steps are a list in their order. Each step is handed by
+its name, with its kind and its physics, a list, each physics by its name
+with its formulation ([`models.md`](models.md) §§ 4.5, 5.1). NGSolve's
+tables are keyed by the two names, `[steps.<step>.<physics>]` (§ 12.1).
+Elmer's input reads each step's kind alone.
+
+**The materials.** Each property is handed by its name in the property
+list, converted by the rule above ([`materials.md`](materials.md) § 6).
+
+- Its origin names the dataset, femkit's property and the engine's
+  translation:
+  `material:dielectric_2, its dataset demo_value: relative_permittivity = value (femkit); Relative Permittivity = value (elmer)`.
+- A property whose dataset is no single value takes the hook its row's
+  `forms` gives for its form, or its `lacks` (§ 6.2).
+- In a body the physics holds ([`models.md`](models.md) § 4.3), each
+  property is unspecified, and none is read of its material. It holds the
+  placeholder the property's `body` row states, where the engine needs
+  one. Its origin names the placeholder and why the engine needs it, and
+  femkit writes it above its line (§ 14.7).
+
+**The conditions and sources.** femkit's convention is what the kind
+fixes, its formulation's `defines`: the quantity, the normal and the sign
+its value takes, each written out
+([ADR 0027](../decisions/0027-the-translation.md) decision 24). Each value
+is converted by the rule above. Its origin names the field, femkit's
+definition and the engine's translation:
+`normal_flux, n.D = value, n outward (femkit); Surface Charge Density = -value (elmer)`.
+
+**The rows.** Each line's row holds its level or its choice, as the map
+keys it, its section, its keyword or its word, its sign, its unit and its
+hook, and, for a row the engine lacks, why (§ 6.2). The grammar spells by
+them and decides nothing. A line `unsupported` never reaches it, since its
+solve is held back ([`models.md`](models.md) § 7). So a solve is made from
+what it reads of its engine's map through these alone
+([`workflow.md`](workflow.md) § 4).
+
+**The groups.** This is the one statement of what the writer input holds
+of a group, and every other text points here.
+
+- Each group the physics and the assignment name is handed by its name,
+  with its dimension and its level. Its level is one of the four read from
+  its dimension: `body`, `boundary`, `two_below` or `three_below` (§ 4;
+  [`geometry.md`](geometry.md) § 5).
+- Its name is what its engine resolves to its own region numbers when it
+  runs (§ 14.6).
+- It holds no region ID. Only the run of the stage that makes the engine's
+  mesh tells them, and that stage's report alone holds them
+  ([`mesh.md`](mesh.md) § 3.1).
+- Where a line on a group stands is its row's for the group's level, as
+  the match found it. A condition or a source reaches it only on a level
+  its kind stands on ([`models.md`](models.md) § 4.3).
+- A line on a level the route does not keep is `unsupported`. Its reason
+  names the stage that drops the level.
+- A material on a boundary, or a potential on a body, is that level's row
+  (§§ 5, 6.5). A material on a boundary is a row both engines lack, so its
+  solve is held back. A potential on a body is written as each engine holds
+  a body (§ 14.7).
+- A group of points in Netgen's 2-D mesh is a level Netgen's meshing keeps
+  no name of ([`mesh.md`](mesh.md) § 3.4).
+
+**The numerics.** They are the study's numerics, as the case holds them.
+The element's family and its degree are each a value of its own, and each
+has its row. So none is assumed
+([ADR 0027](../decisions/0027-the-translation.md) decision 24).
+
+**The engine's own options.** Each option the study states in its table
+named after the engine is handed, its own alone
+([`models.md`](models.md) § 5.1). It is handed with its place, its name,
+its value as written, and, for a place written for each group, its group.
+Its origin is its key in the study:
+`study:potential_distribution:elmer.solver."Linear System Max Iterations"`.
+The truncations a study states under `[solve.<engine>]` are not built yet
+(plan § 4, M9).
+
+**The mesh.** The name the solve's run reads its mesh by is the name it is
+linked under in the run: `mesh` for Elmer's folder, `mesh.msh` for Gmsh's
+file, and `mesh.vol` for Netgen's ([`jobs.md`](jobs.md) § 4.1). With it
+come the geometry order of the case's mesh, the recipe's or the order the
+component's contract declares for its own mesh, and, where the route gives
+them, the name the geometry's shapes are linked under (§§ 4, 12.1).
+
+**What it writes.** Each artifact type is handed with its file as
+`artifacts.toml` declares it (§ 6.1). `artifacts.toml` is the one home of
+that path ([`workflow.md`](workflow.md) § 2.2), and the writer names its
+solve's outputs by it. For Elmer, the results folder,
+`Results Directory "results"`, comes from the artifact's folder `results`.
+Its output name, `Output File Name = "case"`, is Elmer's declared default
+`output_name`.
+
+**The engine's syntax.** The one speller of a formula writes a tree by it
+(§ 6.4). The writer calls that speller, and never spells an operator in
+code.
+
+### 7.2 A case's loop
+
+A case's loop is run as the engine's route says
+([`definitions.md`](definitions.md) § 4, `[route.solve] loop`;
+[ADR 0032](../decisions/0032-one-job-per-case.md) decision 3). Which way
+each engine's route says, and what was measured of it, is
+[`definitions.md`](definitions.md) § 4's.
+
+- **Where the route says `femkit`**, the writer input holds the case at
+  one set, once for each set, in the loop's order. Each form is rendered
+  and checked as any form is. So the solve's input is one input for each
+  set, and femkit's run of the solve runs the engine on each in turn. This
+  is a run of sets. Each set's files are in a folder of their own in the
+  run, named by its values. The run's state, its count and its launch
+  again are [`jobs.md`](jobs.md) § 5.6's. The status is read for each set.
+- **Where it says `engine`**, the writer input holds the case with every
+  set: the first set's lines, and each set's lines by its name. Each set's
+  values are its parameters, and each set's origin is its place. A line of
+  a set whose values differ from the first set's is handed under the set's
+  name. So femkit's check holds the writer to spelling it there, and every
+  other line once. The one form holds every set. For an engine whose input
+  is a program, the tables hold each set's entries that differ from the
+  first set's (§ 12.1). The engine runs every set in one run, and writes
+  each set's files in the folder femkit names for it. Its status gives a
+  record for each set (§ 13.4).
+
+A case with no loop is one set, and its solve's run holds no set's folder.
+The read gives one standard form for each set (§ 13.5).
+
+### 7.3 What the grammar does
 
 - **It spells.** It renders each of its input's sections (§ 6.4), in their
   order. It numbers what the engine numbers: Elmer's bodies, materials,
@@ -603,26 +805,33 @@ the engine's input, which femkit renders and checks.
   engine writes its words. It quotes and comments in the engine's syntax.
   It calls a row's `hook` where the row names one.
 - **It decides nothing, and refuses nothing.** It writes each line in its
-  row's section. It never sees an `unsupported` line: the match holds
-  that solve back before the grammar runs (§ 5). Two lines that the match
-  finds writing one keyword in one section never reach it either (§ 5).
+  row's section. The match gives every line its outcome before the grammar
+  runs. So it never sees an `unsupported` line, whose solve the match holds
+  back (§ 5). Two lines that the match finds writing one keyword in one
+  section never reach it either (§ 5).
 - **It places your own options**, each after femkit's lines in its place,
   so yours win. Elmer writes each in its section as `Keyword = value`, in
-  its Header as `Keyword value`, a group's in that group's section: a
-  text as you wrote it, quotes and all, since only you know whether Elmer
-  reads it as a word, `Iterative`, or a quoted text, `'"..."'`; a number
-  or a truth as Elmer's values are spelled. An
-  entry of yours whose keyword femkit writes in that section replaces
+  its Header as `Keyword value`, and a group's in that group's section. A
+  text is written as you wrote it, quotes and all, since only you know
+  whether Elmer reads it as a word, `Iterative`, or a quoted text,
+  `'"..."'`. A number or a truth is written as Elmer's values are spelled.
+  An entry of yours whose keyword femkit writes in that section replaces
   femkit's line, the keyword's letters' case aside, which Elmer does not
   tell apart. NGSolve writes each call's table as a section of the tables,
   `[options.<call>]`, which its library hands that call (§ 12.1).
-- **A line that no row explains is femkit's defect.** femkit's check of the
-  rendered input finds every line made by a row, a fixed line, a default,
-  a line of yours, or the grammar's own numbering and links above: a
-  section's name and number, a link from one section to another, a
-  group's name, and, in an engine's tables, a key the tables' layout gives
-  them (§ 12.1) ([`models.md`](models.md) § 9.1). A test fails on anything
-  else.
+- **It is pure.** It writes nothing and reads nothing, so the same facts
+  give the same form. It converts nothing, applies no row and names no
+  origin. It imports no solver library.
+- **It is its engine's.** There is one parser for each engine, which its
+  `engine.toml` names (`[parser]`, § 6.4). An engine that does not solve a
+  study's formulation is no engine that can solve the study, so its grammar
+  never meets it (§ 5).
+What writes the input is femkit's code: the parser,
+`femkit/programs/engines/form.py` and femkit's renderer. So a solve's
+record holds none of them, only its writer input
+([`workflow.md`](workflow.md) § 4), and never the text. The interface
+version a customization names ([`models.md`](models.md) § 8.2) is not
+built yet (plan § 4, M8).
 
 **An engine whose input is a program** is written the same way. Its file
 is the case's tables, `tables.toml`, sections and entries like any input,
@@ -630,38 +839,158 @@ each value's origin above it, and it is checked as any file is
 ([ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)).
 `write` spells the tables: the steps in their order, and each value in the
 section its row names, placed for its step, its physics and its group,
-under its row's keyword. Its `command` runs the engine's
-solve entry, which runs femkit's main loop on them. It writes no code. The
-tables' layout, the main loop, the reading pass, the status and the read are
-femkit's one program package's (§ 12).
+under its row's keyword. Its `command` runs the engine's solve entry,
+which runs femkit's main loop on them. It writes no code. The tables'
+layout and the main loop are femkit's one program package's (§ 12).
 
-For an engine whose input is a file, such as Elmer, the parser's reading
-pass, `progress`, its `status` and its `read` are its own
-([`models.md`](models.md) § 9.1).
+### 7.4 The form it returns
 
-**The order of the input.** Its sections come in the order its
-`engine.toml` declares them, each written once for what it is written for:
-the case, each step, each physics, or each group, the groups by their
-names, so Elmer numbers its bodies and its boundaries in that order. A
-section begins with the grammar's own entries: a group's name, and a
+`write` returns the form of the engine's input, `form.Form`:
+
+| slot | holds |
+|---|---|
+| `files` | Each file of the input, by its name, with its members in order and the file's comment marker. |
+| `command` | The argument list that runs the solver on them, in the core's one grammar ([`core.md`](core.md) § 2.1). |
+| `writes` | The artifact types this solve writes, of those its engine's map declares (§ 6.1). |
+| `parameters` | A row for every line the engine reads, by its handle, in the order the match gives the lines. |
+
+**A file.** Its comment marker is the engine's syntax for a line femkit
+adds. Its members are of two kinds.
+
+- A **section** is its heading and its entries. Its heading may spell
+  handed values, as an engine's input that names a group in a heading
+  does.
+  - An **entry** holds the parameters it spells, by the handles they were
+    handed under. That is one, or several where one line of the engine's
+    spells several values, as Elmer's `Element = "n:1"` spells the
+    element's family and its degree. The entry also holds its line: its
+    keyword and the handed values, in the engine's own syntax. It never
+    holds a value it computed, or an origin of its own.
+  - An entry may instead be a line of the grammar's own, which spells no
+    parameter: a section's number, a link from one section to another, or
+    a key of the tables' layout.
+- A **block** is text no entry says, written as it is.
+
+**The command.** For an engine whose input is a program, it names `{python}`
+and `{solve}` (§ 12.5).
+
+**The parameters.** One row is made for each entry the grammar writes for a
+value of yours, of femkit's own, of a default or of a fixed line. These are
+the effective parameters, as asked (§ 14.1).
+
+- Each row gives its name in the engine, its declared default, and what
+  the case asks.
+- A default and a fixed line give their value as both, so what the case
+  left at the default reads so.
+- A held body's placeholder gives the map's value as its default, and
+  nothing asked.
+- A row gives each data's interpolation.
+- The rows are derived from the writer input. The solve's `parameters`
+  document holds them for its check ([`workflow.md`](workflow.md) § 4).
+
+**"Nothing" is an answer.** A slot an engine has nothing for holds its
+empty value: no block, no parameter of its own, no file beside its input.
+The plan records it as nothing. It is never a slot left out, and never a
+branch of the framework.
+
+### 7.5 The order of the input
+
+Its sections come in the order its `engine.toml` declares them, each
+written once for what it is written for: the case, each step, each
+physics, or each group, the groups by their names. So Elmer numbers its
+bodies and its boundaries in that order.
+
+A section begins with the grammar's own entries: a group's name, and a
 body's links to its equation, its material and its body force, or an
-equation's solvers. Then its lines, in the order the match gives them: the
-fixed lines; femkit's own values; the case's lines — each step's kind, each
-physics' meaning, the numerics, the constants, then the materials'
-properties, group by group, each property of a body the physics holds after
-them, the conditions, group by group, and the sources, by their names —
-each followed by the defaults whose `when` names its choice; then the other
-defaults; then your own options, by place, group and name. A line of a
-step whose row's section is written for each physics is placed by the
-match for each physics of its step. A line whose row
-writes nothing of its own, no keyword in a section of no group, as NGSolve's
-direct solve, is said by the first line that holds for its choice, its
-origin written first above it. Where an input holds a declared order of
-keys, as the tables' layout holds one for each section of NGSolve's tables,
-a section's keys follow it. A parameters row is made for each entry of a
-line of yours, of femkit's own values, of a default or of a fixed line,
-in the order the match gives the lines
-([`models.md`](models.md) § 9.1).
+equation's solvers. Then its lines come, in the order the match gives
+them:
+
+1. the fixed lines;
+2. femkit's own values;
+3. the case's lines, each followed by the defaults whose `when` names its
+   choice, in this order:
+   - each step's kind;
+   - each physics' meaning;
+   - the numerics;
+   - the constants;
+   - the materials' properties, group by group, each property of a body
+     the physics holds after them;
+   - the conditions, group by group;
+   - the sources, by their names;
+4. the other defaults;
+5. your own options, by place, group and name.
+
+- A line of a step whose row's section is written for each physics is
+  placed by the match for each physics of its step.
+- A line whose row writes nothing of its own, no keyword in a section of no
+  group, as NGSolve's direct solve, is said by the first line that holds
+  for its choice, its origin written first above it.
+- Where an input holds a declared order of keys, as the tables' layout
+  holds one for each section of NGSolve's tables, a section's keys follow
+  it.
+
+### 7.6 femkit renders the form
+
+femkit's one renderer turns a form into text. It writes each file's
+members in order:
+
+- a section: its heading, then each entry's line as the engine spelled it.
+  **Each line's origin is written as a comment directly above it**, in the
+  file's marker, as femkit handed it. That is one comment line, giving
+  each value's origin in turn where the line spells several. The origins
+  of the values a heading spells are written above the heading the same
+  way. Origins are never a separate block
+  ([ADR 0027](../decisions/0027-the-translation.md), as it amends its
+  decision 4);
+- a block, as it is.
+
+Then it writes one block of its own, the **parameters** block: each row's
+default and what the case asks, and, for a loop the engine runs, each
+set's own rows after the first set's, each said at its set. Markers
+declared once in `femkit/programs/engines/form.py` fence it. So a person
+opening the input reads where each value came from beside the value, with
+no record to look up.
+
+### 7.7 femkit's check of the text
+
+In the same plan, femkit verifies every spelled value and its origin. It
+is the second gate.
+
+- **Every value is spelled.** Each parameter femkit handed that the
+  formulation, the numerics or the engine's statements name is spelled by
+  an entry. None is dropped silently.
+- **Every line is explained.** Every entry is made by a row, a fixed line,
+  a default, a line of yours, or the grammar's own numbering and links: a
+  section's name and number, a link from one section to another, a group's
+  name, and, in an engine's tables, a key the tables' layout gives them
+  (§ 12.1). A line that no row explains is femkit's defect, and a test
+  fails on it.
+- **Every rendered line is in the text.** femkit keeps its own list of
+  every line it rendered: each heading, each entry's line, and the origin
+  line above each. It finds each, verbatim, in the text apply writes, and
+  in the files the finalizers of customizations write, which are not built
+  yet (plan § 4, M8). It never finds them through a parse of that text by
+  the code that wrote it. A renderer's or a finalizer's bug
+  leaves no trace in what it failed to write. So only two sources compared
+  see a line dropped or a value mangled
+  ([ADR 0027](../decisions/0027-the-translation.md) decision 4).
+- **A block adds no line** to that list. So an input writer writes one only
+  where no entry can say it.
+- **What every input states, and what none states.** The check holds the
+  entries the engine's `states` names in every input. It holds no keyword
+  its `forbids` names on a line of femkit's; a line of your own options is
+  never judged (§ 7.3, § 6.4). Why every Elmer input sets its results
+  folder, and femkit writes no `Output File` and no restart, is § 14.2's.
+- **What the solve writes.** The files the form says the solve writes are
+  each of those its definition declares a solve of the formulation writes,
+  and none other (§ 6.1).
+
+A failed check is femkit's defect. The input writer and the renderer are
+femkit's own code, never the person's to resolve. It is raised as an
+exception, exit 1 ([`api.md`](api.md) § 4.3), naming each miss
+([`models.md`](models.md) § 13). The file apply
+writes is the text the check read, its SHA-256 in the plan
+([`models.md`](models.md) § 9.3).
 
 ## 8. Completeness
 
@@ -987,13 +1316,13 @@ names what an engine declares points here.
 | `femkit/data/engines/<engine>/engine.toml` | what holds for every formulation of the engine (§ 6.4) |
 | `femkit/data/engines/<engine>/formulations/<formulation>.toml` | its map of each formulation it solves (§ 6.1) |
 | its line in the run layer's one table ([`jobs.md`](jobs.md) § 1.3) | the family of environments it runs in. How each of the family's environments is installed is the family's own file, `femkit/data/environments/<family>.toml`, which names no engine: its GPU environment, where it has one, is its `[cuda]` part, which names it ([`envs.md`](envs.md) §§ 3, 3.5) |
-| `femkit/programs/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its reading pass, `progress`, its `status` and its `read` ([`models.md`](models.md) § 9.1); for an engine whose input is a program, the reading pass, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
+| `femkit/programs/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its reading pass, `progress`, its `status` and its `read` (§ 13.1); for an engine whose input is a program, the reading pass, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
 | `femkit/programs/engines/<engine>/fixtures/` | the fixtures its parser declares for the one generic test of a parser |
 | its conversions, such as `femkit/programs/engines/elmer/convert.py` | the programs of the converters its route names, which turn a mesh into the engine's own and write its report ([`mesh.md`](mesh.md) § 3) |
 | `femkit/programs/engines/<engine>/checks/` | its environment's check programs: small numerical problems run inside the environment, each writing the common summary ([`envs.md`](envs.md) § 6.4) |
 | `femkit/programs/engines/<engine>/readers.py` | what it registers: its readers of its own output, such as a solver's log, each under an ID, `READERS`, none where it has none, and, where its version command prints its version too irregularly for the last line to be it, its version reader, `read_version`, as Elmer's does ([`envs.md`](envs.md) § 3.2). The definitions' catalogue imports it by the engine's name, as its folder in `femkit/data/engines/` declares it, and never searches folders; its package's `__init__.py` holds its docstring alone ([`framework.md`](framework.md) § 1). That one import is where both are taken from: the check runner's reader and the `manifest` step's version reader, the last line where the engine registers none, so an engine's readers load together or its declaration fails to load |
 | its finalizers, with M8 | each applies a kind of customization ([`models.md`](models.md) § 8) |
-| `femkit/programs/engines/<engine>/femkit_<engine>.py`, for an engine whose input is a program | femkit's library for the engine, one API whose functions each take a table, among them those the main loop calls (§ 12; [`models.md`](models.md) § 9.1) |
+| `femkit/programs/engines/<engine>/femkit_<engine>.py`, for an engine whose input is a program | femkit's library for the engine, one API whose functions each take a table, among them those the main loop calls (§§ 12, 14.3) |
 | `femkit/programs/engines/<engine>/formulations/<formulation>.py`, for an engine whose input is a program | one module for each formulation it solves, answering the one `parts` call (§ 12.3) |
 | `femkit/programs/engines/<engine>/solve.py`, for an engine whose input is a program | its solve entry: the program its solve runs, which hands femkit's main loop the engine's name, its library and its modules (§ 12.2) |
 
@@ -1076,7 +1405,7 @@ programs of its own:
 
 What femkit writes for a case is its tables, `tables.toml`, the form's one
 file (§ 7). They are rendered and checked as every input is
-([`models.md`](models.md) § 9.1): sections and their entries, each value's
+(§§ 7.6, 7.7): sections and their entries, each value's
 origin written as a comment directly above it, and the parameters block
 between its markers. So the preview and femkit's check of the text show
 and hold them as they do Elmer's `case.sif`.
@@ -1098,7 +1427,7 @@ engine's library and the loader of an engine (§ 6.4) read it too.
 | `[options.<call>]` | the case | your own options for that call of the engine's library, as you wrote them under `[ngsolve.<call>]` ([`models.md`](models.md) § 5.1), each with its origin above it |
 
 The library reads the mesh by its file's name, as `artifacts.toml`
-declares each type's file ([`models.md`](models.md) § 9.1), so the tables
+declares each type's file (§ 14.3), so the tables
 name no type. `[case]` names Netgen's `mesh.vol` and the geometry's shapes
 on the route from the geometry, and the MSH 2.2, `mesh.msh`, and no shapes
 on the route from a component's own mesh. The library reads the mesh as
@@ -1129,7 +1458,7 @@ value = 1.0
   condition with no value writes its section alone.
 - Each parameters row names its value by its section and its key. So the
   value's `used` key, `steps.potential.electrostatics.fixed.right :: value`,
-  is the one every engine's check joins by ([`models.md`](models.md) § 9.1).
+  is the one every engine's check joins by (§ 13.4).
 - A row names its section and its key as Elmer's names its section and
   keyword (§ 6.2). A word's row, such as a dimension's meaning, a step kind
   or an element's family and degree, names its key in the tables and the
@@ -1146,7 +1475,7 @@ value = 1.0
   first, by `engine.toml`'s `[calls]` (`no-such-place`).
 - **Steps and physics are lists.** The writer input holds the case's
   steps, in their order, and each step's physics, a list
-  ([`models.md`](models.md) §§ 5.1, 9.1). A study holds one step until
+  ([`models.md`](models.md) § 5.1; § 7.1). A study holds one step until
   several are built (plan § 4, M9), and a step of one physics names it by
   one name in your study. So the tables hold one step with one physics
   today, and the main loop runs once. The tables' sections already name the
@@ -1167,8 +1496,7 @@ messages. The main loop:
 1. opens the run's messages with the engine's name (§ 12.4), takes what
    the engine brings, and reads the tables, with the library's `load`, and
    the mesh, with its `mesh`, which reads it by its file's name, and bends it
-   to the geometry's shapes where `[case]` names them
-   ([`models.md`](models.md) § 9.1);
+   to the geometry's shapes where `[case]` names them (§ 12.1);
 2. runs down the tables' steps, in their order. For each step, it takes each
    of its physics' parts from the module of the formulation the tables name
    for that physics (§ 12.3), and solves the step by the library's one call
@@ -1226,7 +1554,7 @@ is [`definitions.md`](definitions.md) § 4's.
   ([`models.md`](models.md) § 4.5). It solves the system as the step's
   kind says, with the solver its tables name, and returns the step's fields
   by their names. The modules build their parts with its other functions.
-  NGSolve's library is [`models.md`](models.md) § 9.1's.
+  NGSolve's library is § 14.3's.
 - **A physics of yours** is a module of your own answering the same `parts`
   call, with the same library. The main loop runs it as one of its step's
   physics. A study naming one is a customization
@@ -1287,24 +1615,24 @@ library call it:
   A step an error ended is no solver phase done. The monitor reads it
   while the run goes, on what the messages gained, and the run door reads a
   set by it where the run's check has not written its record
-  ([`models.md`](models.md) § 9.1; [`jobs.md`](jobs.md) §§ 4.3, 5.6).
+  (§ 13.3; [`jobs.md`](jobs.md) §§ 4.3, 5.6).
 - **The status** is the package's, shared, that pass ended with the run's
   exit. The solve's check is handed the
   messages' file, `{messages}` ([`workflow.md`](workflow.md) § 2.1), and
   `parsing.Run` holds its records beside the log and the exit code. The
   status reads them into the same run-status record as Elmer's parser reads
-  Elmer's log into ([`models.md`](models.md) § 9.1). An `error` record is
+  Elmer's log into (§ 13.4). An `error` record is
   the run's reason. `done()` absent is a run stopped before its end. For a
   loop the engine runs, it gives a record for each set, from that set's
   messages, with the values the run's own report for every set, its mesh's,
   in the set's folder, and the run's own from the run's, which
   fails where a set is short of done, said in the words of a run of sets and
   under its code, `set-short`
-  ([`jobs.md`](jobs.md) § 5.6; [`models.md`](models.md) § 9.1). A run its
+  ([`jobs.md`](jobs.md) § 5.6; § 13.4). A run its
   own `error` ended fails under the solve's code, `solve-failed`.
 - **The read** is the package's, shared. It takes the export the
   library's `export` wrote, and gives the standard form from it
-  ([`models.md`](models.md) § 9.1). The export is one file of one form for
+  (§ 13.5). The export is one file of one form for
   every such engine, and this is its one home. It is `nodes.npz`, NumPy's
   archive of:
   - `x`, `y` and, in 3-D, `z`, each node's coordinate in metres: the
@@ -1354,3 +1682,695 @@ library call it:
   entry's path in `programs.toml`, and its arguments `tables.toml
   messages.jsonl` ([`jobs.md`](jobs.md) § 1.1). So the solve runs with
   nothing of femkit's own process ([`framework.md`](framework.md) § 1).
+
+## 13. The engine boundary: each engine's parser
+
+**Each engine has one parser**
+([ADR 0027](../decisions/0027-the-translation.md) decision 22). It is one
+module of the engine's package, `femkit/programs/engines/<engine>/parser.py`.
+It is the only code that knows the engine's formats. It implements one
+API, declared once, `femkit/programs/engines/parsing.py`.
+
+### 13.1 Its four functions
+
+| function | takes | gives | runs |
+|---|---|---|---|
+| `write(input)` | The writer input (§ 7.1). | The form of the engine's input (§ 7.4). | In femkit's own process, at prep, in its plan. |
+| `progress(run, carry)` | A part of the run, and what the last pass over it carried on. | Its reading pass, `parsing.Reading` (§ 13.3). | In the solve's run, by the monitor, and in femkit's own process, by the run door. |
+| `status(run)` | The run: the engine's log, the command's exit code and the run's messages. | The run-status record (§ 13.4). | In the solve's run, after its command, however it ended, as the solve stage's check. |
+| `read(source)` | The engine's result files, the run-status record and each group's regions. | The standard form, `form/nodes` (§ 13.5). | As a stage of the `read` kind. |
+
+```mermaid
+flowchart LR
+  subgraph own["femkit's own process"]
+    W["write, at prep"]
+    D["the run door:<br/>progress, of a set"]
+  end
+  subgraph run["the solve's run"]
+    C["the engine's command"]
+    P["the monitor:<br/>progress, at each wake"]
+    S["the solve's check:<br/>status"]
+  end
+  subgraph reading["the read stage's run"]
+    R["read"]
+  end
+  W -->|"the input"| C
+  P -->|"progress.json"| shown["job status · case show"]
+  S -->|"status.json"| R
+  R -->|"form/nodes"| observe["your observe.py"]
+```
+
+- **`write`** spells what the match gives, and decides nothing (§ 7). For
+  Elmer, its form is the input file. For an engine whose input is a
+  program, NGSolve, it is the case's tables, which femkit's main loop
+  reads (§ 12).
+- **`progress`** takes a part of the run as `parsing.Run` holds it: the
+  engine's log, or the run's messages, from where its last pass over the
+  same folder stopped, or the whole run where none did. It is handed what
+  that pass carried on, `carry`, none for the run's start. The monitor
+  runs it through the parser's one command line, as the check runs its
+  status.
+- **`status`** takes the run as `parsing.Run` holds it: the engine's log,
+  the command's exit code, and the run's messages, none where it wrote
+  none. `parsing.py`'s generic status then joins the record with the
+  run's parameters as the form asked them.
+- **`read`** takes the engine's result files that its solve's form says it
+  writes, each by its role and its SHA-256. It also takes the run-status
+  record, and each group's regions from the engine's mesh report the solve
+  read (`parsing.Source`).
+- For an engine whose input is a file, such as Elmer, the reading pass,
+  the status and the read are its parser's own. For an engine whose input
+  is a program, they are femkit's one program package's, shared, which
+  its parser names as its own (§ 12.5).
+
+### 13.2 What every parser shares
+
+What every parser shares lies in `parsing.py`, beside the API:
+
+- `Reading`, what its reading pass gives;
+- `reading_of`, the one reading of a folder of a run as it stands, by
+  which the run door reads a set;
+- `read_on`, the one reading of a folder on from where the last stopped,
+  each part read through `reading_of`, by which the monitor's pass reads
+  into the monitor's record;
+- `nodes`, the one builder of the standard form, `form/nodes`, from a
+  read's nodes, fields and groups, by the form's declaration in
+  `artifacts.toml`;
+- `ended`, the one ending of every status. It turns what the pass found
+  into the record's outcome and reason: an error, whether the run reached
+  its end, the command's exit and each solve's convergence.
+
+`parsing.py` applies no row of a map: the match does
+([`models.md`](models.md) § 6.2). Each parser holds its syntax, its
+reading of its engine's log and its reading of its result files, and
+nothing else.
+
+### 13.3 The reading pass, and the status that ends it
+
+**A parser's reading of its run is one pass, `progress`.** It reads the
+engine's log, or the run's messages, as far as they go, from where its
+last pass stopped. "The reader of a solve's log", in other documents, is
+this pass and the status that ends it.
+
+Its reading, `parsing.Reading`, holds:
+
+- each step of the run, with its time, as the run-status record's `steps`
+  hold them;
+- each solver phase, with its time once it is done, and none for one
+  underway or one an error ended. A solver phase is Elmer's assembly or
+  solve of each solver, never its run's total time. For an engine whose
+  input is a program, it is a piece femkit's main loop names as it begins
+  it;
+- the solver phase underway;
+- each iteration, with its solve and its residual;
+- the last iteration read. Its solve is none where the engine has not
+  named it yet, as Elmer's log names a linear solve's only after its
+  iterations;
+- each solve's convergence and norm so far;
+- the values the engine used, as far as it reported them;
+- the first error the engine reported;
+- whether the run reached its end, whether it ended, at its end or on an
+  error, and whether it ended well, at its end without one;
+- when it began and when it ended, by the times the engine's records hold,
+  where they hold one, as the run's messages do and Elmer's log does not;
+- what it carries to its next pass over what follows, `carry`, in its own
+  words. So the parts read one after another say where the run is as one
+  pass over it does.
+
+How it reads:
+
+- A log is read through its last newline. So a line the engine has not
+  ended yet is read once it has, as the run's messages drop a torn last
+  record (§ 12.4).
+- A folder whose messages do not read is given that as its error
+  (`parsing.reading_of`).
+- For a loop the engine runs, the same pass reads each set's messages.
+
+**Its status is that pass over the whole run**, ended with the run's
+result by `parsing.py`'s one ending, each reason in the parser's own words.
+
+**The monitor runs the same pass** while the run goes, on what the run
+gained at each wake, to say where the run is in the engine's own words.
+Its record holds the reading so far (`parsing.read_on`;
+[`jobs.md`](jobs.md) § 4.3). So the monitor has no reader of its own.
+
+**The run door** reads a set's end by the same pass, where the run's check
+has not written the set's record ([`jobs.md`](jobs.md) § 5.6).
+
+### 13.4 The run-status record
+
+**The run-status record**, `status.json` in the solve's run, is one shape
+for every engine (`documents.py`, `status`). It is what the page and
+`case show` present for a run:
+
+- `outcome`: `finished`, `failed` or `not-converged`;
+- `exit`: the command's exit code;
+- `reason`: why it failed, null otherwise;
+- `steps`: each step as it ran, its `name`, and its `time` in seconds where
+  the engine gives one;
+- `iterations`: each solver iteration's `solve`, `n` and `residual`, where
+  the engine gives them;
+- `converged`: for each solve, by its name, true or false, and null where
+  the engine says nothing;
+- `used`: the values the engine used, its effective parameters, each by
+  `section :: keyword` as the input femkit wrote names it. Elmer's are as
+  its echo of its keywords gives them. NGSolve's are the section and key
+  of its tables, as femkit's library reports them (§ 14.3);
+- `norm`: a result norm by each solve, where the engine gives one.
+
+**One function spells the key of `used`**, `parsing.used`, lower-cased as
+Elmer's echo writes it. Every parser uses it, and so does the solve's
+check, which joins each parameters row to what was used by it.
+
+**For a loop the engine runs**, each set has a record of its own, of this
+shape, in the set's folder, from that set's messages and the values it
+used. `set.toml`'s rows read a set's state from it, and the read takes it
+as it takes a set's of a run of sets ([`jobs.md`](jobs.md) § 5.6). The
+run's own record holds what ran before the first set and after the last.
+It fails where a set is short of done, naming the first such set, as a run
+of sets does.
+
+The record is separate from the result data. That data stays in the
+engine's files, and reaches a script through the parser's read (§ 13.5).
+
+**Where it is filled from.** Elmer's parser fills it from Elmer's own log
+(§ 14.2). For an engine whose input is a program, the run's messages,
+`messages.jsonl`, stand in for that log. femkit's main loop and the
+engine's library write them through the reporting module, and the program
+package's status reads them into this same record (§§ 12.4, 12.5).
+
+### 13.5 The read, and the standard form
+
+`read` gives the **standard form**, `form/nodes`: an xarray Dataset, held
+by the one check to the form's declaration and kept by the one store. It
+is the same for every engine, and it is what the person's `observe.py`
+reads.
+
+It runs as a stage of the `read` kind, where the run layer's table runs it
+([`jobs.md`](jobs.md) § 1.3). There meshio reads Elmer's VTU (§ 14.2), and
+NumPy the nodes NGSolve's library exported (§ 12.5).
+
+### 13.6 What a parser exposes, and the one generic test
+
+**What a parser must expose to the person** is the contract every parser
+is held to:
+
+- the standard form: each node's coordinates, each field the formulation
+  names, by its declared name (`potential`), and each node's groups, by
+  their names;
+- the run-status record;
+- the values the engine used;
+- each group, by its name.
+
+femkit holds every parser to it by **one generic test** of any parser,
+over the fixtures it declares, `FIXTURES` in its module:
+
+- for `write`: a case's lines, before any engine, which the match turns
+  into the writer input, and the entries its form must hold. The case is
+  one for every parser, held once in `femkit/programs/engines/fixtures/`,
+  its mesh named as each engine's route names it;
+- for `status`: a run's log or its messages, as the engine wrote them,
+  measured, with its exit code and the record it must give;
+- for `progress`, over the same runs: their parts read one after another,
+  as the monitor's pass reads a run that grows, say where the run is as one
+  pass over the whole does;
+- for `read`: result files the engine wrote, measured, each by the role its
+  read is handed it under, with the log or the messages of the run that
+  wrote them and each group's regions. It also holds the standard form
+  they must give: its nodes, its groups, and a coordinate's least or
+  greatest over a group's nodes, `left.x.max`. The read runs as its stage
+  runs it, where the run layer's table runs it, so in the engine tier
+  ([`testing.md`](testing.md) § 1).
+
+So adding an engine is its files (§ 11), and the test takes it without an
+edit.
+
+### 13.7 What crosses the boundary
+
+What engine code imports is [`framework.md`](framework.md) §§ 1 and 1.1's.
+What a read needs of its environment is imported in the function that
+reads ([`framework.md`](framework.md) § 1.1, rule 1). In a job, engine code
+runs with `form.py`, `parsing.py` and the stage programs' modules beside
+it, and `reporting.py`, which writes and reads a run's messages (§ 12.4).
+
+Every document crossing the boundary is defined once, in the standard
+library only, with a `schema` number, in `femkit/programs/`:
+
+- the writer input, and the form `write` returns, with the markers femkit
+  renders: in `femkit/programs/engines/form.py`, the one home of the form's
+  schema, as the check summary is in `femkit/programs/summary.py`
+  ([`envs.md`](envs.md) § 6.4);
+- the run-status record and every stage program's documents: in
+  `femkit/programs/documents.py`. That module builds and checks each, and
+  lies beside every femkit program that runs in a job;
+- for an engine whose input is a program, the case's tables: their
+  sections, what each is written for and their schema number, in the
+  tables' layout of femkit's one program package, their one home (§ 12.1).
+
+### 13.8 What femkit reads of a solve
+
+**What femkit reads of a solve** is its log and its status, through its
+engine's parser:
+
+- whether it finished;
+- whether its solver converged, in the engine's own word;
+- what it reports of the values it used;
+- whether the files its form says it writes are there (§ 6.1).
+
+**A solve that finished without converging is `finished`, with a
+warning** ([ADR 0027](../decisions/0027-the-translation.md) decision 20).
+Its command exited 0 and its outputs are there, so its check
+passes. The check writes `not-converged` among its warnings, and
+`converged`, true, false or `not reported`, in its record
+([`jobs.md`](jobs.md) § 2). "Converged" is a column of its own.
+`study flow`, `case show`, `result show` and `result compare` show it
+beside each solve ([`models.md`](models.md) § 10.1). Where the engine stops
+on it, as Elmer's linear solver past its iteration limit does, the run is
+`failed`, with the engine's reason (§ 14.2).
+
+**femkit never reads a field's values.** A field reaches a result only
+through the person's script, or through a standard form, each a party with
+its own contract ([`models.md`](models.md) § 10.1).
+
+## 14. Each engine: what it was measured to do, and femkit's library for NGSolve
+
+This section holds what each engine was measured to do with the input
+femkit writes, the log it keeps and the results it writes. It also holds
+femkit's library for NGSolve, the one API the main loop and each
+formulation's module build NGSolve's objects through (§ 14.3).
+
+### 14.1 What the engine used
+
+**What the engine used is read from the engine, never echoed**
+([ADR 0027](../decisions/0027-the-translation.md) decision 4). The
+**effective parameters** are each row of the form's `parameters`: its
+default, what the case asked, and what the engine used (§ 7.4).
+
+- Where the engine has its own reading of its input, they are written
+  into its run's log before the solve starts.
+- femkit's library for NGSolve reads back NGSolve's own objects once set,
+  before it solves.
+- Where the engine has no reading of its own, what it used is read from
+  its log after.
+
+Either way, the solve's check, its parser's status (§ 13.3), reads them,
+beside whether the solve finished and its solver converged. It writes them
+into its log, the run's `check.log`, with `not reported` where neither
+says ([`jobs.md`](jobs.md) § 4). Which way each engine takes is declared in
+its definition (§ 6.4).
+
+Measured with Elmer 26.2 and NGSolve 6.2.2606:
+
+- **Elmer** reads no account of its input before its solve. Its input
+  sets `Echo Keywords at End = Logical True` in its Simulation section.
+  Its log then holds every value it resolved after the solve, each with its
+  section and the region numbers its names became, beside its residuals
+  and its `Result Norm`: `body 1 :: target bodies Integer 7`,
+  `boundary condition 2 :: potential Real 1.000E+00`. So its values are
+  read from its log afterwards.
+- **NGSolve** prints nothing by itself. So femkit's library for it reports
+  each value it set, read back from NGSolve's own objects, before it
+  solves, through the run's messages (§§ 12.4, 14.3).
+- **Elmer's `Result Norm`** differs with the number of parts its mesh is
+  cut into: 0.5913 on one rank and 0.5808 on two, while the potential at
+  the probed points is the same. So it is shown as the engine's word, and
+  never compared across rank counts.
+
+### 14.2 Elmer, measured with Elmer 26.2
+
+**What its parser reads of its log.** Elmer's parser fills the run-status
+record from Elmer's own log, in these forms:
+
+- the values it resolved, after `ListEchoKeywords`, with
+  `Echo Keywords at End` (`boundary condition 2 :: potential Real 1.000E+00`,
+  `body 1 :: target bodies Integer 7`);
+- each linear iteration's line, its number and residual
+  (`       3 0.3780E-01`);
+- `ComputeChange: NS (ITER=1) (NRM,RELC): ( 0.59128320 2.0000000 ) :: electrostatics`;
+- `StatElecSolver:  Result Norm   : 0.59128319650213923`;
+- each solver's `Assembly (s)` and `Solve (s)` lines: its steps, with their
+  times;
+- `IterSolve: Linear iteration did not converge to tolerance`, the marker
+  of a solve that did not converge (below);
+- `ALL DONE` and `ERROR::` lines;
+- the exit code.
+
+**Its mesh.** ElmerSolver names its mesh `Mesh DB "." "mesh"`, a folder
+relative to the folder it runs in. It takes no option naming another.
+Started from another folder, it does not find it. So the solve runs from
+its run's folder, with its mesh linked there as `mesh`
+([`jobs.md`](jobs.md) § 4.1). ElmerSolver reads it so serially, and on two
+ranks once the mesh is cut for them ([`mesh.md`](mesh.md) § 3.2).
+
+**Its results folder.** Without a results folder, it writes its default
+outputs, `case.result`, `case.ep` and its VTU, into the mesh folder, the
+link's target. It writes an `Output File` there even when a results folder
+is set. So every Elmer input sets a results folder,
+`Results Directory "results"`: the folder of the VTU's file, as
+`artifacts.toml` declares it (below). femkit writes no `Output File` and
+no restart in an Elmer input. Its `states` and `forbids` say both, and
+femkit's check holds them on femkit's own lines (§ 7.7).
+
+**An unknown keyword** written without its type stops it before it
+solves.
+
+**Its exit.** Its parser reads its log's `ALL DONE` and `ERROR::` lines,
+never the exit alone:
+
+- it exits 0 when it ran through;
+- it exits 1 for an error it catches, `STOP 1`, with its log's `ERROR::`
+  lines: an unknown keyword, a missing `mesh.names`, or a linear solver past
+  its iteration limit
+  (`IterSolve: Numerical Error: Too many iterations were needed.`);
+- it exits 2 for an error at run time;
+- it exits 0 when a solver module it names fails to load.
+
+**A linear solve that stops at its iteration limit**, measured on the
+Laplace square. While `Linear System Abort Not Converged = False` lets the
+run go on, it exits 0, its log ends `ALL DONE`, and its results are
+written. It says so only from `Max Output Level = 6` up:
+`IterSolve: Linear iteration did not converge to tolerance`, absent at 5.
+So every Elmer input states `Max Output Level = 6`, its declared default,
+and that line is the parser's marker of `not-converged`. Elmer's own
+default, the solve aborting there, is the `failed` run above.
+
+**Its results.** With `Results Directory "results"`, its VTU is
+`results/case_t0001.vtu` on one rank. On N ranks it is
+`results/case_t0001.pvtu`, with one piece for each rank,
+`case_<N>np<k>_t0001.vtu`. So the artifact is the folder, the same for any
+process count, and Elmer's read takes the one VTU or each piece. The VTU is
+written by the `ResultOutputSolver` its input names, with
+`Output Format = vtu` and `Output File Name = "case"`, and there is no VTU
+otherwise. That folder is the one `artifacts.toml` declares for
+`solve/elmer-vtu`, and the writer takes the folder's name from it
+(§ 7.1).
+
+**Its cells' IDs.** With `Save Geometry Ids = Logical True` in that
+solver's section, each cell of the VTU carries the integer `GeometryIds`:
+
+- a body's cell carries its Body section's number in the input (`1`, where
+  the mesh numbers the body 7);
+- a boundary's cell carries its Boundary Condition section's number plus
+  100 (`101`–`103`, whatever the mesh's 11 to 13). The offset,
+  `BC Id Offset`, is raised tenfold while it is not above the number of
+  bodies (`VtuOutputSolver.F90`);
+- a cell carries the section's own `Geometry Id`, where the section states
+  one.
+
+Without it, the VTU carries no cell data. meshio 5.3.5, in `toolbox`, reads
+the one-rank `.vtu`: its `potential` at each node, its cells and their
+`GeometryIds`. It does not read the `.pvtu`. It reads each piece of it
+alone.
+
+**The coordinates' scaling.** `Coordinate Scaling = 0.001` in its
+Simulation section multiplies the mesh's coordinates as it reads them
+(`MapCoordinates: Scaling coordinates: 1.000E-03 1.000E-03 1.000E+00`).
+The square meshed in millimetres and so scaled gives the metre square's
+potential at (0.25 m, 0.5 m), 0.25 V, against 2.5e-4 V unscaled. Its VTU's
+coordinates are the scaled ones, in metres.
+
+**Its direct solver.** `Linear System Solver = Direct` with
+`Linear System Direct Method = MUMPS` runs on one rank and on two. UMFPACK
+and Banded run on one rank too. Each gives the probed potential to the
+digits Elmer prints.
+
+**Its element.** `Element = "n:1"` in the solver's section puts one nodal
+unknown on each node of the mesh's own elements, and gives the same
+`Result Norm` as none. `Element = "p:1"` stops it at once
+(`StatElecSolver_init: No support for p-elements in solver!`). So Elmer's
+element row spells a first-degree Lagrange element so: the one line
+spelling the element's family and its degree, each handed. Another degree
+is `unsupported` by its row (§ 6.2). A family that cannot build
+electrostatics' H¹ is an error of `project check`, `wrong-element`, and has
+no row ([`models.md`](models.md) § 6.4).
+
+**Its coordinate system** has no measurement, for a 3-D frame, `full`, or
+for `axisymmetric`. Its rows spell them `Coordinate System = Cartesian` and
+`Axi Symmetric`. No 3-D run and no axisymmetric run of femkit's is
+recorded. Which coordinate Elmer takes as the radius, against the axis the
+component's `[frame.symmetry]` names, is not measured. The axis is not
+handed to its writer (plan § 4, item 18d).
+
+### 14.3 femkit's library for NGSolve
+
+**femkit's library**, `femkit_ngsolve.py`, holds one API
+([ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)).
+The main loop calls five of its functions, and every module builds through
+it (§ 12.3). Each function takes the case, then the step and the physics
+where it reads their tables, then the mesh. It builds one piece in
+NGSolve's own objects:
+
+| function | takes | builds |
+|---|---|---|
+| `load(path)` | the tables file | the case: the tables, read by Python's `tomllib`, its schema number checked against the tables' layout |
+| `mesh(case)` | `[case]`'s mesh, its order and, where the route gives them, its shapes | the mesh its route gives, with every group's name (below) |
+| `setting(case, step, physics, key)` | the section of what it names: `[case]` with no step named, the step's with no physics, and else the physics' | one of its settings, such as the steps' order, a step's kind or the meaning of a physics' dimension |
+| `space(case, step, physics, mesh, unknown)` | the step's numerics; the physics' `fixed` sections | the unknown's space, its element and order from the numerics, held on every fixed group (below) |
+| `coefficient(case, step, physics, mesh, property)` | the physics' `coefficient` sections | the property as a coefficient over the bodies, one value on each body region (below) |
+| `constant(case, name)` | `[constants]` | the constant's value |
+| `fixed(case, step, physics, mesh, solution)` | the physics' `fixed` sections | the unknown's field set to each fixed face's value on the union of its regions, and to each fixed body's throughout them (§ 14.7) |
+| `fluxes(case, step, physics, mesh, test)` | the physics' `flux` sections | the sum of each face's term, its value times the test function over the union of its regions |
+| `sources(case, step, physics, mesh, test)` | the physics' `source` sections | the sum of each body's term over the union of its regions |
+| `solve(case, step, mesh, parts)` | the step's kind and numerics | the step's solve: its fields by name |
+| `export(case, mesh, fields)` | `[case]`'s export file | `nodes.npz`, the export, in the one form femkit's program package gives it, which its read takes (§ 12.5) |
+
+**Its mesh.** `mesh` reads the mesh by the name its file is linked under,
+as `artifacts.toml` declares each type's file, from one table of the
+library's readers.
+
+- Netgen's `mesh.vol` is loaded. It is the mesh on the route from the
+  geometry, every group's name kept ([`mesh.md`](mesh.md) § 3.4).
+- Gmsh's `mesh.msh`, the MSH 2.2, is read by Netgen's `ReadGmsh`. It is the
+  mesh on the route from a component's own mesh
+  ([`mesh.md`](mesh.md) § 3.3).
+- The engine tier's NGSolve runs read each.
+- It reads the mesh as it is, and bends it to the order where `[case]`
+  names the shapes, as § 12.1 says.
+- It reports the order read back from the mesh where it bent it, and as
+  handed otherwise.
+- A shapes' file that does not read stops it, with Netgen's own error.
+
+**A group** is taken by each function as the union of its regions, as the
+mesh report `[case]` names lists them. Each region's name is escaped as
+NGSolve's selection by name needs ([`geometry.md`](geometry.md) § 5.1). The
+value a function reads back from NGSolve's objects is read at a point of
+those regions.
+
+**A fixed group** is a face or a body by its level, and is held on the
+union of its regions. `space` holds every fixed face through the space's
+Dirichlet boundaries. On every fixed body, it takes the body's unknowns out
+of its free ones (§ 14.7).
+
+**A region two groups share** ([`geometry.md`](geometry.md) § 5.1):
+
+- `coefficient` takes, on each body region, the value of each group that
+  holds the region and gives one. That is one value there, since the
+  groups check stopped two. On a region a held body covers, where no
+  answer depends on it, it takes the value of the first such group by
+  name.
+- `fixed` sets one value on a shared region, since the groups check
+  stopped two.
+- `fluxes` adds both terms on a region two faces share, as Elmer adds
+  them.
+- `sources` adds both terms on a region two bodies share.
+
+**NGSolve's sections** name how femkit's library applies a value:
+
+- `fixed`, by `fixed`, and `space` holds the face;
+- `flux`, by `fluxes`;
+- `source`, by `sources`;
+- `coefficient`, by `coefficient`;
+- `natural`, which no function takes.
+
+Beside them are the sections of the case, the constants, a step, a physics
+and the numerics. They are the closed list the tables' layout holds, each
+with what it is written for (§ 12.1).
+
+**Its threads.** It solves inside NGSolve's task manager, which reads
+`NGS_NUM_THREADS`, the thread variable of the environment it runs in, and
+takes every core where it is unset, as measured with NGSolve 6.2.2606.
+
+**The values it reports.** Each function reports, through the reporting
+module's `values` (§ 12.4), every value it reads from the tables, once it
+is applied. It is read back from NGSolve's objects where they hold it, and
+otherwise reported as it was handed to NGSolve. So the run-status record's
+`used` holds what NGSolve used, and the solve's check prints it beside what
+was asked, as for Elmer (§ 14.1). A value no function read is "not
+reported". A section with no entry reports nothing, since nothing is set.
+
+**Its terms** are the formulation's weak form in femkit's convention, so
+NGSolve's sign rows are measured against them (§ 6.2).
+
+### 14.4 NGSolve, measured with NGSolve 6.2.2606
+
+**Its direct solver.** A matrix's `Inverse()`, without a solver named,
+aborts the process unless MPI was started. So a solve's tables always name
+its direct solver, `sparsecholesky` or `umfpack`, from its solver's row,
+and the library holds no solver of its own.
+
+**Its tables.** Each row of its definition's translation was written by its
+parser, rendered, and solved by femkit's main loop on a Netgen mesh of the
+unit square: its left side at 0 V, its top and bottom insulating, and the
+kind on its right side.
+
+- `potential`, in a `fixed` section, holds 1 V there.
+- `surface_charge` of ε0, in a `flux` section, holds 1 V, its sign -1, and
+  `normal_flux` of ε0 holds -1 V, its sign 1, since the library's weak
+  form adds Φ = n · D outward on a face (§ 6.2).
+- Two bodies of relative permittivity 1 and 4, the face between them
+  `interface`, a `natural` section alone, hold 0.8 V on that face, the
+  layers in series.
+- `full`, on the unit cube held at 0 V and 1 V on two opposite faces,
+  gives φ = x at every node within 9e-16 V.
+
+Through femkit, `laplace_square` gives 0.5 V at the centre of every case,
+within 2e-15 V, and `layered_capacitor` its exact field at every node,
+within 7e-16 V. Every value NGSolve used, read back from its objects, is
+printed by the solve's check beside what was asked, none "not reported".
+
+### 14.5 A value varying in space, in each engine
+
+A value varying in space takes one of two forms in an engine's input
+([`models.md`](models.md) § 3.7). A field's formula is written where the
+grammar spells every function the formula calls, each listed. Data is
+interpolated by the engine onto its mesh. Writing either form is not built
+yet (plan § 4, T, slice 4).
+
+**A field's formula** reaches each engine in its own form: Elmer's MATC
+expression in the SIF, and, in NGSolve's tables, the form femkit's library
+builds a CoefficientFunction from. It is the tree femkit converted, spelled
+by the engine's syntax table (§ 6.4). Each definition in it, and an angle a
+function reads, is already converted by femkit ([`core.md`](core.md)
+§ 11.1). Its coordinates are the engine's own: in metres for an engine that
+takes lengths `scaled`, since it reads its mesh scaled by the one factor it
+is handed, and in your drawn unit for one that takes them `drawn`. So the
+writer converts and scales nothing.
+
+Each engine's form of a formula was measured, written by hand and held to
+its values:
+
+- Elmer 26.2's MATC expression:
+  `Charge Density = Variable Coordinate 1, Coordinate 2`, then
+  `Real MATC "2*pi^2*sin(pi*tx(0))*cos(pi*tx(1))"`. The coordinates the
+  formula reads are named first, and read as `tx(0)`, `tx(1)`.
+- NGSolve 6.2.2606's CoefficientFunction of its coordinates `x` and `y`.
+
+**Data** reaches each engine in the form its reader takes: NGSolve's
+`VoxelCoefficient` on a regular grid, and Elmer's file of points for
+`DataToFieldSolver`, which its writer renders from the data it is handed
+([`models.md`](models.md) § 3.7).
+
+**NGSolve 6.2.2606's form of data** was measured:
+`VoxelCoefficient(start, end, values, linear=True)`.
+
+- `values` has shape (ny, nx), x running fastest, sampled at
+  `linspace(start, end, N)` along each coordinate, both ends included.
+- It was measured exact at the samples for a linear field, and wrong when
+  the array is sampled at cells' centres or transposed.
+
+So NGSolve takes data on a regular grid alone, each coordinate evenly
+spaced. An array not so is `unsupported` in it.
+
+**Elmer's readers of data** are not measured yet (plan § 4, T):
+
+- Elmer's `DataToFieldSolver`, in Elmer as femkit builds it, reads a file
+  of points, `x y z value`, and fits them onto the mesh by a Galerkin
+  projection. This was found in its source, not run. So Elmer's data line
+  is `unsupported`, as it is not measured yet.
+- Elmer's own tables over one coordinate are not measured.
+- Elmer's NetCDF readers, `GridDataReader` and `UGridDataReader`, are in
+  femkit's Elmer, built with Elmer/Ice and NetCDF
+  ([ADR 0004](../decisions/0004-elmer-stability-first-baseline.md)). How a
+  case's data reaches them is not measured.
+
+**Not measured yet** either:
+
+- each function's spelling beyond `sin`, `cos` and `pi`, held to the
+  formula's values at given points before a row declares it;
+- how the array reaches NGSolve's library: the netCDF file read there, or
+  a form its grammar renders (plan § 4, T).
+
+### 14.6 Groups by name
+
+**Each input names each group by its name** (§ 7.1). How each engine
+resolves the name was measured with Elmer 26.2 and NGSolve 6.2.2606, on
+the Laplace square:
+
+- Elmer's SIF has `Use Mesh Names = True` in its Simulation section, and
+  `Name = "<group>"` in each Body and Boundary Condition. It maps each
+  section to the body or boundary of that name, through the `mesh.names`
+  ElmerGrid wrote. It does so whatever the sections' numbers, the names
+  winning over their order, and without regard to case (`Left` mapped
+  `left`), on one rank and on a mesh cut for two. Without `mesh.names` it
+  stops at once.
+- NGSolve selects a region by its name. femkit's library selects a group
+  as the union of its regions, as the mesh report lists them (§ 14.3).
+
+**A misspelt name is dropped by both engines without a word.**
+
+- Elmer exits 0 with a wrong answer: the misspelt boundary is left free,
+  and the potential is 1 V everywhere. It says so only at
+  `Max Output Level = 20` (`Could not map name to Body nor BC`).
+- NGSolve leaves the boundary free, its held degrees of freedom fewer (133
+  free of 144, against 122).
+
+So no name reaches the engine that its mesh lacks, by three checks femkit
+has:
+
+- `project check` holds each name a physics uses to the component's
+  promised groups ([`models.md`](models.md) § 5.1);
+- the stage that makes the engine's mesh holds every promised group of each
+  level it keeps in its report ([`mesh.md`](mesh.md) §§ 2, 3);
+- a line on a group of a level the route does not keep is `unsupported`
+  (§ 5).
+
+**A group sharing a piece with another** is
+[`geometry.md`](geometry.md) § 5.1's: what a statement means on a shared
+piece, what each route keeps of one, as measured, the converter's check
+that stops where its tool does not keep one, and the groups check that
+stops, before the engine, a solve that gives one piece two values or leaves
+a body piece with no material.
+
+### 14.7 A body held at a potential
+
+A condition whose kind fixes the unknown itself, standing on a body
+([`models.md`](models.md) § 4.3), holds every unknown of the body at its
+value, its surface's among them
+([`electrostatics.md`](../science/electrostatics.md) § 3.1). Each engine
+states it its own way, by the kind's `body` row:
+
+- **Elmer**, in the body's Body Force section, by the variable's own name,
+  `Potential = v`: a Dirichlet condition for a body, as the ElmerSolver
+  Manual states it ("Dirichlet-like conditions for bodies", § 8.1, p. 47).
+- **NGSolve**, in the body's `fixed` section of its tables, as a face's. A
+  face is held through the H¹ space's Dirichlet boundaries, which take
+  boundary names alone. A body's unknowns are held another way: they are
+  taken out of the solve's free unknowns. The space's unknowns on the
+  body's region, `FESpace.GetDofs(region)`, are cleared from its
+  `FreeDofs()`, in the library's `space`. Cleared there, in place, they
+  stay cleared for the solve, as measured with NGSolve 6.2.2606. femkit's
+  library sets the field on the body's region as on a face,
+  `GridFunction.Set(..., definedon=region)`, in its `fixed`.
+
+**The engine tier holds both rows** on the layered capacitor's slab, its
+left side at 0 V and its right layer a body held at 1 V, which gives
+φ = min(2x, 1), 2x in its left layer. First-degree elements hold that
+answer, the mesh conforming at x = 0.5 m, so every node lies within
+round-off of it: at most 3.3e-16 V in Elmer 26.2 and 5.6e-17 V in NGSolve
+6.2.2606 ([`testing.md`](testing.md) § 1).
+
+**Each property of the held body is unspecified**, never read of the
+person's material ([`materials.md`](materials.md) § 6). An engine whose
+input needs a value there to assemble its system, though no answer depends
+on it, is given its map's placeholder. Every property's `body` row states
+it, ready before any study needs it (§ 6.2, `unspecified`).
+
+- Elmer's Material section of that body takes it, since Elmer 26.2's
+  electrostatics solver stops on a body whose material holds no
+  permittivity.
+- NGSolve's `coefficient` section of it takes it, since femkit's library
+  builds a coefficient over every body of the mesh and refuses a body with
+  no value.
+
+Each is marked unspecified in the comment above its line. In Elmer 26.2, a
+placeholder of 1 and one of 7 gave the same answer.

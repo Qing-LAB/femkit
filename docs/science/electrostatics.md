@@ -105,9 +105,9 @@ What each kind fixes, as this table states it — the quantity, the normal it
 is taken along and the sign its value takes — is declared once for femkit's
 code as the kind's `defines` in `femkit/data/formulations/electrostatics.toml`,
 the convention every engine's translation starts from
-([`../contracts/models.md`](../contracts/models.md) § 9.1); the two say the
-same, and this section says why. Its normal, `outward`, is the normal out of
-each body that touches the face.
+([`../contracts/translation.md`](../contracts/translation.md) § 7.1); the two
+say the same, and this section says why. Its normal, `outward`, is the
+normal out of each body that touches the face.
 
 **The sign of `surface_charge`.** On a conductor's surface, $\mathbf{n}$ points
 into the conductor (§ 1), and $\mathbf{D}=0$ inside it. Gauss's law over a thin

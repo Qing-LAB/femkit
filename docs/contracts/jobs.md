@@ -195,7 +195,7 @@ runs, so a run folder copied anywhere prints lines that work there
   | geometry | the part's files it brings: the component's contract, its script, its declared files, and each zip module of the project's its script imports. It also reads the values its script reads, as its values document (below), lengths in the frame's unit, computed ones included. The case records them, and is their one source ([`geometry.md`](geometry.md) § 2) |
   | mesh | the geometry stage's outputs its mesher reads, the recipe resolved, and the mesher's declaration |
   | convert | the outputs of the stage before it on the route that its converter reads, taken, and the converter's declaration. It reads the groups the conversion keeps, as the `handed` document, which its check holds the report to ([`mesh.md`](mesh.md) § 3). It takes the geometry's groups from the run its mesh was made from, which its check holds to its converter's `keeps_shared`, carried in `handed` ([`geometry.md`](geometry.md) § 5.1) |
-  | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Where the route gives them, as Netgen does, the geometry's shapes too, taken from the run its mesh was made from, as the groups are. Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `on_groups` document, derived from the writer input, which the groups check reads ([`geometry.md`](geometry.md) § 5.1 says what it holds); the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`models.md`](models.md) § 9.1). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc` (not built yet: plan § 4, T, slice 4) |
+  | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Where the route gives them, as Netgen does, the geometry's shapes too, taken from the run its mesh was made from, as the groups are. Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `on_groups` document, derived from the writer input, which the groups check reads ([`geometry.md`](geometry.md) § 5.1 says what it holds); the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`translation.md`](translation.md) § 7.2). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc` (not built yet: plan § 4, T, slice 4) |
   | translate | the part's files it brings, `translator.toml` and `translate.py`. It takes each standard form its translator takes, from the read stage or the translate stage that gives it. It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and its function is called at each of its sets ([`workflow.md`](workflow.md) § 2.4) |
   | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read stage, or a translate stage. Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1) |
   | validate | the files its tool reads, taken from the stage it looks at, or along what that stage took ([`workflow.md`](workflow.md) § 2.1); its `validated` document; and its tool's declaration ([`validation.md`](validation.md) § 3; not built yet, plan § 4, H) |
@@ -217,8 +217,8 @@ runs, so a run folder copied anywhere prints lines that work there
   (§ 2). It writes the input documents and `stage.json`. The solve's
   input is written byte for byte as prep's plan holds it: the text the
   preview showed, in which the check found every line
-  ([`models.md`](models.md) § 9.1). There is one writer for every stage. No
-  stage folder holds anything of another stage's run. So every stage is
+  ([`translation.md`](translation.md) § 7.7). There is one writer for every
+  stage. No stage folder holds anything of another stage's run. So every stage is
   written by one prep, whether or not the stages it takes from have run
   ([ADR 0027](../decisions/0027-the-translation.md) decision 5).
 - **One catalogue.** Every file of a stage folder, a job folder and a run is
@@ -649,8 +649,8 @@ machine.
     holding a link `mesh` to a mesh folder, relative or absolute, serially
     and on two ranks. It reads the mesh through the link. Unless its input
     names a results folder, it writes its default outputs into the mesh
-    folder, the link's target. So an input that would write there is
-    refused before it is written ([`models.md`](models.md) § 9.1).
+    folder, the link's target. So no line femkit writes in an input makes
+    it write there ([`translation.md`](translation.md) § 14.2).
   - An output whose artifact is a folder is taken file by file. Each file
     is recorded in `outputs.json` by its path from the run. The run holds
     the folder as a folder of its own, with a link to each file (§ 4.1).
@@ -690,13 +690,13 @@ machine.
   engine left, through the engine's parser, and says why it failed: Elmer's
   log, or the run's messages for an engine whose input is a program
   ([ADR 0027](../decisions/0027-the-translation.md) decision 11;
-  [`models.md`](models.md) § 9.1). A check never passes a run whose command
-  did not exit 0. It writes two records:
+  [`translation.md`](translation.md) § 13.3). A check never passes a run
+  whose command did not exit 0. It writes two records:
   - its verdict, `checked.json`: passed, or failed with its reason. A passed
     run may carry warnings, each with its code and sentence, which every
     reader shows beside the run's `finished`. One such warning is a solve
     whose solver did not converge (`not-converged`,
-    [`models.md`](models.md) § 9.1);
+    [`translation.md`](translation.md) § 13.8);
   - when passed, each output's SHA-256, in `outputs.json`, for exactly the
     outputs the request lists. An output may be a folder, as an artifact
     type may be ([`workflow.md`](workflow.md) § 2.2), recorded file by file,
@@ -935,18 +935,18 @@ contract:
 | 5 | Traps. One EXIT trap runs however the script ends. When the script stopped on its own before writing `ended.json`, the trap writes it, with that status and its reason, *stopped before its end*. The script stops on its own when a block failed under `set -e`, or stopped with a reason, a failed activation or a failed opener among them. So a failure is always written in the run. The trap then stops the monitor, and waits up to 10 seconds for its closing lines. Within the same 10 seconds, it first waits for the monitor to have opened its log, so a run that ends at once still leaves a closing record. One handler serves every signal that stops a run: HUP, INT, QUIT, ALRM, TERM, XCPU, XFSZ, VTALRM, PROF. It logs the signal and exits 128 + its number, **without** `ended.json`. A forced stop is told by the scheduler, by the job found gone, or by the monitor's closing record (§ 5.2), never by a record the script writes. USR1 and USR2 are logged, and the run goes on |
 | 6 | With `gpus > 0`, add the GPU model the driver reports to `started.json` (no count). With no device visible, stop with that reason. What is visible is read from the scheduler's GPU grant, else `CUDA_VISIBLE_DEVICES`, else the driver's own list. **It applies to a dry run.** The model is printed rather than recorded. A dry run where no device is visible stops as a start would, saying why, exit 1 |
 | 7 | **Start clean.** Every exported variable that the declared start does not pass, or removes, is unset. Every exported shell function that the machine's scheduler kind does not declare is no longer exported. The shell keeps it, and a preamble's `module` may call it. `PATH` is the system's own ([`envs.md`](envs.md) § 5). These are the lines `envs/start.py` writes from `process.toml` and from the scheduler kind's `passes` and `functions`. Then **enter the environment**, with unset variables allowed (`set +u`; `-e` stays on), since a site's or a package's activation scripts read variables that may be unset. First comes the machine's `activation.preamble`, from the record's `settings`, verbatim. Before it runs, every absolute path that a bare `source X` or `. X` line of it names is checked to be readable. A missing one stops the run, naming it, so a preamble written for another machine fails here, not halfway. A relative path, or one built from a variable, is left as written. Next comes the machine's activation of the environment by its name with the manager, `femkit-<name>` ([`config.md`](config.md) § 3.1; [`envs.md`](envs.md) § 3.1), each form as [`envs.md`](envs.md) § 5.4 says: for a shell function, such as `conda activate`, the manager kind's own hook (`activate.hook`) is evaluated first, from the manager the record names, which a missing manager stops, naming it; for the activate script, `source activate`, its script is found on `PATH` once the preamble ran, or the run stops, saying that nothing put it there after the clean start. A failed activation stops the run, naming the environment, and is written in the run (block 5). Then `set -u` again |
-| 8 | **Verify the environment entered.** The variable that the manager kind's activation sets (`activate.active`, [`envs.md`](envs.md) § 3.8), `CONDA_PREFIX`, names an environment of the name entered: its last step is that name. The environment's own `python`, `$CONDA_PREFIX/bin/python`, is there, and is `{python}` from here on (§ 2). The command's program resolves inside the prefix. With `ranks > 1`, so does the launcher, the first word of its environment's launch line ([`envs.md`](envs.md) § 3.3). Otherwise the script stops with the reason. **Then it runs the opener** on `{python}` (§ 4.1), which is the run's one check that femkit's programs load here. Where the opener does not exit 0, the script stops with its reason. The opener also reads the install the run entered from the prefix's manifest, `<prefix>/.femkit/manifest.json` ([`envs.md`](envs.md) § 4.3): its install fingerprint, its lock's SHA-256, and the version its environment's command stated. It reads those three keys by name and nothing else of the manifest, so the envs domain's model of it may add fields freely: the opener, a program of a job, never imports that model, and a basic test holds the three names to it. It hands the three back, and the run script adds them to `started.json` as `install`, as it adds a GPU's model (block 6), so the record keeps its one writer. The run's log names the install it entered. A manifest missing or not read is recorded so, with why, and the run goes on. The run never stops on them, as the earlier tool's run enters its environment by name and checks only its `python` and its program. A dry run prints the install it would record, and records nothing. With `--dry-run`, the opener shows what it would copy and link, writing nothing, and the script prints what it would run, and exits 0. It prints the command as it would start it, through its environment's launch line where it would. It prints each count and its source, the environment it entered and its `python`, and the check. For an input femkit rendered, it prints each entry with the origin femkit wrote directly above it, and the parameters block, read by their markers ([`models.md`](models.md) § 9.1). Where the request states `before`, it prints the program run before the command, with each input of the folder its words name printed whole. A solve's groups check is such a program. Its `on_groups.json`, what it holds to the built geometry, is printed whole. What a dry run prints was found where it would run, after the preamble and the activation. A dry run stops where a start would stop, from block 6 on, saying why and writing nothing |
+| 8 | **Verify the environment entered.** The variable that the manager kind's activation sets (`activate.active`, [`envs.md`](envs.md) § 3.8), `CONDA_PREFIX`, names an environment of the name entered: its last step is that name. The environment's own `python`, `$CONDA_PREFIX/bin/python`, is there, and is `{python}` from here on (§ 2). The command's program resolves inside the prefix. With `ranks > 1`, so does the launcher, the first word of its environment's launch line ([`envs.md`](envs.md) § 3.3). Otherwise the script stops with the reason. **Then it runs the opener** on `{python}` (§ 4.1), which is the run's one check that femkit's programs load here. Where the opener does not exit 0, the script stops with its reason. The opener also reads the install the run entered from the prefix's manifest, `<prefix>/.femkit/manifest.json` ([`envs.md`](envs.md) § 4.3): its install fingerprint, its lock's SHA-256, and the version its environment's command stated. It reads those three keys by name and nothing else of the manifest, so the envs domain's model of it may add fields freely: the opener, a program of a job, never imports that model, and a basic test holds the three names to it. It hands the three back, and the run script adds them to `started.json` as `install`, as it adds a GPU's model (block 6), so the record keeps its one writer. The run's log names the install it entered. A manifest missing or not read is recorded so, with why, and the run goes on. The run never stops on them, as the earlier tool's run enters its environment by name and checks only its `python` and its program. A dry run prints the install it would record, and records nothing. With `--dry-run`, the opener shows what it would copy and link, writing nothing, and the script prints what it would run, and exits 0. It prints the command as it would start it, through its environment's launch line where it would. It prints each count and its source, the environment it entered and its `python`, and the check. For an input femkit rendered, it prints each entry with the origin femkit wrote directly above it, and the parameters block, read by their markers ([`translation.md`](translation.md) § 7.6). Where the request states `before`, it prints the program run before the command, with each input of the folder its words name printed whole. A solve's groups check is such a program. Its `on_groups.json`, what it holds to the built geometry, is printed whole. What a dry run prints was found where it would run, after the preamble and the activation. A dry run stops where a start would stop, from block 6 on, saying why and writing nothing |
 | 9 | Export each of the environment's `thread_variables`, set to `threads`, and its `fixed_variables`, set to their values ([`envs.md`](envs.md) § 3.4). An engine's own settings are its environment's, which its activation and its definition give. Export the job's wall, in seconds, as `FEMKIT_WALL_S`, counted from `FEMKIT_JOB_STARTED`. The earlier tool tells a run its wall in the same way. Whether an engine can stop on it is not measured |
 | 10 | **Start the monitor** (§ 4.3) on `{python}`, at `nice 19`, in the background. It watches the run script's own PID, and is given the cores the run uses, `ranks × threads`, and, inside a scheduler's job, that it runs in one. It is given the records a set's word is read from (§ 5.6), the run's own `ended.json` and `checked.json` among them, which its closing `[STATUS]` reads. Where the request names a `parser` (§ 2), the monitor is given it, by its path in the run's zip, to read the run's progress, with the run's messages, the names of its records, `progress.json` and `reading.json`, and, for a loop, its sets and how the loop runs, and, for a run of sets, the run's index, `sets.json`, which says the sets taken over (§ 5.6). Its start, and any error loading it, are written to `run.log` |
 | 11 | **The cut.** Where the request states a cut, as Elmer's solve does, and `ranks > 1`, run the cut first, after the opener and before `before` and the command. Elmer's declaration names it, `[route.solve] cut` ([`definitions.md`](definitions.md) § 4): a command rendered by the one closed list of what a command may name, `{ranks}` and the mesh folder among them. Its output goes to the run's log. It writes its `partitioning.<N>/` into the run's own mesh folder, beside the linked files, never into the conversion's run (§ 4.1). A failed cut stops the run before the command, with its reason. Then, when the request states `before`, run it on `{python}`, its output to the run's log. Where it does not exit 0, keep its status and reason for block 13, and go to block 12 without the command (§ 2). Then run the command as a child, through its environment's launch line when `ranks > 1` ([`envs.md`](envs.md) § 3.3). Its output goes to the run's log, and its exit status is kept. Under a scheduler no binding or mapping options are added: the scheduler has placed the job. For a prepared case, the steps its request lists run before and after the command, each with its own log ([`models.md`](models.md) § 8.3; not built yet, plan § 4, M8) |
-| 12 | When the request states a `check`, run it, however the command exited. It runs on `{python}`, with the command's exit status in `FEMKIT_COMMAND_STATUS`, and its output goes to `check.log`. The check writes `checked.json`. When it passed, and never for a command that did not exit 0, it also writes `outputs.json` and makes the outputs read-only (§ 2). It writes in the shapes the stage programs' documents declare (`femkit/programs/documents.py`). After a failure, it reads what it can of why into `checked.json`'s reason: for a solve, what its engine left, by its engine's parser, Elmer's log or the run's messages ([ADR 0027](../decisions/0027-the-translation.md) decision 11; [`models.md`](models.md) § 9.1). A solve's check also writes the effective parameters into `check.log`: each parameter's default, what the input asked, and what the engine used. It reads them from what the engine wrote of its own reading of its input before its solve started, where it has one. Otherwise it reads them from what its log reports after ([`models.md`](models.md) § 9.1). The script records nothing of the check. It keeps the check's exit status, 0 when it held, for block 13 |
+| 12 | When the request states a `check`, run it, however the command exited. It runs on `{python}`, with the command's exit status in `FEMKIT_COMMAND_STATUS`, and its output goes to `check.log`. The check writes `checked.json`. When it passed, and never for a command that did not exit 0, it also writes `outputs.json` and makes the outputs read-only (§ 2). It writes in the shapes the stage programs' documents declare (`femkit/programs/documents.py`). After a failure, it reads what it can of why into `checked.json`'s reason: for a solve, what its engine left, by its engine's parser, Elmer's log or the run's messages ([ADR 0027](../decisions/0027-the-translation.md) decision 11; [`translation.md`](translation.md) § 13.3). A solve's check also writes the effective parameters into `check.log`: each parameter's default, what the input asked, and what the engine used. It reads them from what the engine wrote of its own reading of its input before its solve started, where it has one. Otherwise it reads them from what its log reports after ([`translation.md`](translation.md) § 14.1). The script records nothing of the check. It keeps the check's exit status, 0 when it held, for block 13 |
 | 13 | Write `ended.json`, the command's exit status. Then, with the environment still entered, the one reader of "finished" (§ 5.2) reads the run's records on `{python}`, and where the run finished it writes its answer, `finished.json`. These are the script's last acts. Exit with the command's status, or with 1 when it was 0 and the check did not pass. So whoever started the script reads from its exit whether the run finished |
 
 The exit status alone never says a run did what was asked. Measured
 2026-11-25: ElmerSolver 26.2 exits 0 when a solver module it names fails to
 load, its log ending with the loader's errors. A run's `check`, and for a
-solve its engine's parser's status ([`models.md`](models.md) § 9.1), is what
-makes `finished` mean finished.
+solve its engine's parser's status ([`translation.md`](translation.md)
+§ 13.3), is what makes `finished` mean finished.
 
 ### 4.1 The opener
 
@@ -1172,16 +1172,16 @@ it the parser its request names (§ 2; block 10). Each time the run's log or
 its messages grow, the monitor runs the parser's reading pass, `progress`,
 on what they gained, as the earlier tool's monitor feeds its reader only
 what its file gained. The parser's status reads the whole run with the same
-pass once, as the run ends ([`models.md`](models.md) § 9.1). The monitor
-runs the pass as the solve's check runs the parser's status, by the
+pass once, as the run ends ([`translation.md`](translation.md) § 13.3). The
+monitor runs the pass as the solve's check runs the parser's status, by the
 parser's one command line, from the run's zip, on `{python}`: the monitor is
 a stage program, which imports no engine's module
 ([`framework.md`](framework.md) § 1.1), and a parser that fails stops no
 monitor. Each `[STATUS]` line then says where the run is:
 
 - the solver phase underway, and how many are done, each as the parser's
-  pass names it ([`models.md`](models.md) § 9.1), never a study's physics
-  step nor a phase of the flowchart: Elmer's assembly and solve of each
+  pass names it ([`translation.md`](translation.md) § 13.3), never a study's
+  physics step nor a phase of the flowchart: Elmer's assembly and solve of each
   solver, never its run's total time; the pieces femkit's main loop names
   as it begins each. A solver phase is done once the engine says what it
   took; one an error ended is not. Where the engine reports a solver phase
@@ -1435,7 +1435,7 @@ rendered in [`../formats/jobs.md`](../formats/jobs.md).
 A run's messages, `messages.jsonl`, are no record of this kind. As
 `run.log` is, they are appended while the run goes, one line at a time, by
 the reporting module alone, and the catalogue declares them as it does the
-log ([`models.md`](models.md) § 9.1).
+log ([`translation.md`](translation.md) § 12.4).
 
 The opener writes `shared.json` (§ 4.1), and the run script's
 `started.json` holds the run's address. A job's start and end records and
@@ -1923,7 +1923,7 @@ declared in each table's `[shows]`: *waiting*, *needs update*, *running*,
 ### 5.6 A run of sets — the earlier tool's run of points
 
 A solve that runs its case's loop the `femkit` way
-([`models.md`](models.md) § 9.1) has a request that names **sets**:
+([`translation.md`](translation.md) § 7.2) has a request that names **sets**:
 
 - `sets` lists each set's name, in order. A set is named by its values, as
   a case's label names a case, for example `wavelength-650nm`.
@@ -1954,7 +1954,7 @@ row that holds gives it:
 
 | # | word | when |
 |---|---|---|
-| 1 | **done** | it ran and its check passed, so `outputs.json` lists its outputs. For a solve, the check reads the set's own run-status record ([`models.md`](models.md) § 9.1) |
+| 1 | **done** | it ran and its check passed, so `outputs.json` lists its outputs. For a solve, the check reads the set's own run-status record ([`translation.md`](translation.md) § 13.4) |
 | 2 | **failed** | its command did not exit 0, or it stopped before its end: a set that started and has not ended, in a run that is over (§ 5.2), stopped with its run |
 | 3 | **not done** | it ran to its end and its check did not pass |
 | 4 | **running** | it started and has not ended, and its run goes: it has `started.json` and no `ended.json` |
@@ -2007,7 +2007,7 @@ Where it departs from the earlier tool:
 - **A set that did not converge is done, with a warning.** The earlier
   tool counts it not done. femkit says what it detects and never refuses
   for the person: the engine's status reads such a run finished, with a
-  warning ([`models.md`](models.md) § 9.1).
+  warning ([`translation.md`](translation.md) § 13.8).
 
 A solve whose engine loops by itself (`engine`) is one engine run, never a
 run of sets. Its request names its sets as a run of sets' does, and says
@@ -2021,8 +2021,8 @@ runs once, handed each set's outputs below the set's folder. Each set's
 state is read by `set.toml`'s rows, so it is said in the same words:
 
 - from that set's run-status record, in its folder, which the run's check
-  writes ([`models.md`](models.md) § 9.1): done where it reads and does not
-  say the set failed, failed where it says it failed or does not read;
+  writes ([`translation.md`](translation.md) § 13.4): done where it reads and
+  does not say the set failed, failed where it says it failed or does not read;
 - where the check has not written it, as the run still goes or stopped
   before its check, from the set's messages, through the parser's reading
   pass, `progress`, the request's `parser`'s (§ 2): done where they reached

@@ -602,7 +602,7 @@ The match applies the row, as it applies a condition's row, and the
 engine's parser spells the line from its writer input
 ([`translation.md`](translation.md) § 7). The line's origin names the
 material and its dataset, femkit's property and the engine's keyword
-([`models.md`](models.md) § 9.1).
+([`translation.md`](translation.md) § 7.1).
 
 - A property the engine cannot take has its row all the same, `unsupported`
   with its reason. Prep does with it what [`models.md`](models.md) § 7

@@ -1754,7 +1754,7 @@ decision 3). This section is the one home of its rules, and
   told the factor from that unit to metres, as Elmer is, reads the mesh,
   and every coordinate a formula names, in metres. One taking lengths
   `drawn`, as NGSolve does, reads both in the frame's unit. Nothing is
-  scaled back ([`models.md`](models.md) § 9.1).
+  scaled back ([`translation.md`](translation.md) § 14.5).
 
 **Data**, an array over the coordinates, is no text, and no grammar reads
 it. It is either a definition returning a DataArray, kept by the one store,

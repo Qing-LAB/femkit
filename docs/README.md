@@ -337,12 +337,10 @@ Moving or merging a document is a review, not a file move:
   once, a study naming no engine, solved by the engine chosen when it is
   solved, matched against that engine's map, its rows declared and proven —
   proven for accuracy on easy exact benchmarks, never a convergence rate —
-  decided on, customized and prepared, its input writer handed each value in
-  the engine's units with its origin, and its observables computed after
-  each case's solve by the person's script, kept in the one store; each
-  engine's parser — its input written, rendered with each value's origin
-  above its line and checked, its run-status record, its read — results and
-  analyses.
+  decided on, customized and prepared — what prep writes for each solve, its
+  record of what the solve was prepared for, its review and its locks — and
+  its observables computed after each case's solve by the person's script,
+  kept in the one store; results and analyses.
 - [`contracts/workflow.md`](contracts/workflow.md) — the design layer: the
   flowchart's phases; the stage kinds, declared as data, composed into a
   case's stages by the chosen engine's route; each stage's record; a
@@ -350,14 +348,20 @@ Moving or merging a document is a review, not a file move:
   loop in its solve; `study prep`, writing every stage at once, `study
   flow`, `case list`, `case show`, a change's impact and `project save`.
 - [`contracts/translation.md`](contracts/translation.md) — how the person's
-  engine-neutral files become one engine's instructions: the keys, each
-  engine's map, route and parser, the engine's grammar and each line's
-  outcome — written, or `unsupported`
-  with the engine's reason; the program package every engine whose input
-  is a program shares; the folders, file names and naming rules it
-  follows; each map checked when it loads and held complete by the tests;
-  what the person's scripts read, `defs`, and the names offered while
-  editing; how a new engine, formulation or key is added.
+  engine-neutral files become one engine's instructions, and how each
+  engine's run and results are read back: the keys, each engine's map and
+  route, and each line's outcome — written, or `unsupported` with the
+  engine's reason; the writer input, each value in the engine's units with
+  its origin; the engine's grammar and the form it returns, rendered with
+  each value's origin above its line and checked; each engine's parser and
+  its one API — its reading of a run, the run-status record, its read into
+  the standard form; the program package every engine whose input is a
+  program shares; femkit's library for NGSolve; what each engine was
+  measured to do with its input, its log and its results; the folders, file
+  names and naming rules it follows; each map checked when it loads and
+  held complete by the tests; what the person's scripts read, `defs`, and
+  the names offered while editing; how a new engine, formulation or key is
+  added.
 - [`contracts/jobs.md`](contracts/jobs.md) — the run layer whole: the one
   table of where each tool runs; machine records and the probe; stage
   folders and their writing; a study's jobs, each a job folder and its

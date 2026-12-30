@@ -337,7 +337,7 @@ nothing copies it. Each of its readers takes it, linked, from the stage
 that wrote it:
 
 - the solve. NGSolve's library selects each group by its regions there
-  ([`models.md`](models.md) § 9.1);
+  ([`translation.md`](translation.md) § 14.3);
 - an observe stage's run, which adds it to its values document. Its script
   reads it as `defs.engine.groups.<group>.regions`
   ([`translation.md`](translation.md) § 9; [`models.md`](models.md)
@@ -347,9 +347,9 @@ that wrote it:
 
 The solve's input names each group by its name, and its engine resolves
 the name to its own regions when it runs. So prep writes the solve whether
-or not any meshing stage has run ([`models.md`](models.md) § 9.1;
+or not any meshing stage has run ([`models.md`](models.md) § 9.3;
 [ADR 0027](../decisions/0027-the-translation.md) decisions 4–5).
-[`models.md`](models.md) § 9.1 also says what the writer does with a
+[`translation.md`](translation.md) § 7.1 also says what the writer does with a
 statement on a group of a level a conversion does not keep.
 
 ### 3.2 Elmer: ElmerGrid's conversion
@@ -510,7 +510,7 @@ level in 3-D, `body` and `boundary` in 2-D.
 takes the geometry's shapes, which Netgen gives on, from the run its mesh
 was made from, as it takes `groups.json` ([`workflow.md`](workflow.md)
 § 2.1). It sets them as the mesh's geometry, then bends the mesh to the
-case's geometry order, by Netgen's `Curve`. Measured with NGSolve and
+case's geometry order, by NGSolve's `Curve`. Measured with NGSolve and
 Netgen 6.2.2606:
 
 - a mesh made in one process and curved in another, which reads the

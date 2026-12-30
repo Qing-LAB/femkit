@@ -350,7 +350,10 @@ has not given yet; such an item is built only after it.
       - a step of one physics naming it by one name, while femkit holds a
         step's physics as a list (`models.md` § 5.1);
       - one dimension, one set of coordinates and one unit in an
-        observables part (`models.md` § 5.2).
+        observables part (`models.md` § 5.2);
+    - the translation's own decision: a parser's reading of its run is one
+      pass, `progress`, which its status ends and the monitor runs, so the
+      monitor has no reader of its own (`translation.md` § 13.3).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -514,7 +517,7 @@ group by its name, rendered by femkit in prep's plan, its provenance in it,
 shown in its preview and checked against femkit's own list of what it
 rendered before anything is written, no group name it uses missing from
 the engine's mesh, and what it states on its groups held to the built
-geometry before the engine starts (`models.md` § 9.1; `geometry.md`
+geometry before the engine starts (`translation.md` § 7; `geometry.md`
 § 5.1); each output
 translator a part reading the study needs; and observe, the person's
 `observe.py`. Each folder holds everything it runs and is checked against
@@ -606,7 +609,8 @@ reaches. `study match`, `case match` and the proof are slice 5's. Slices
 **Slice 4 — the field-formula and field-data benchmarks**: the third
 template, `charged_square`, in both engines.
 
-- *A value varying in space* (`core.md` § 11.1; `models.md` §§ 3, 4.3, 6.1):
+- *A value varying in space* (`core.md` § 11.1; `models.md` §§ 3, 4.3, 6.1;
+  `translation.md` § 14.5):
   the formula grammar beside the unit grammar, its functions in `units.toml`,
   each definition entering a case's formula with its value and its dimension;
   `Units.converted`, the one radian conversion, the tree handed with its
@@ -657,7 +661,8 @@ with no label of how a line is written and no run tied to each row
 `ngsolve` — `case match` and `study match`, each with the one `--engine`
 field, reporting each line's outcome by the map (`translation.md` §§ 2,
 5); `case list` showing each case's match in each engine that solves it
-(`models.md` § 5.3); the load check refusing a map's row no benchmark
+(`models.md` § 5.3); prep's preview showing each solve's match report and
+its command (`models.md` § 9.6); the load check refusing a map's row no benchmark
 exercises (`models.md` § 4.3); the proof record's schema; each row's digest
 in a solve's record;
 `formulation verify --engine`,
@@ -1530,8 +1535,8 @@ named with it:
   inside the solve's own stage. Its record was drafted and never landed. The
   contracts still state the earlier design of 2026-11-28, a formula
   language of femkit's own (`core.md` § 11.1; `models.md` §§ 3, 6.1;
-  `translation.md` § 6), and so do slice 4's entry and its acceptance (§ 4,
-  T). Slice 4 starts by writing its design again from this decision, into
+  `translation.md` §§ 6, 14.5), and so do slice 4's entry and its acceptance
+  (§ 4, T). Slice 4 starts by writing its design again from this decision, into
   those contracts and an ADR, agreed before any code.
 - **No file written by hand where a tool writes it** (the person's rule of
   2026-12-07, as the progress log recorded it): no file written by hand
