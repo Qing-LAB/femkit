@@ -327,11 +327,12 @@ Moving or merging a document is a review, not a file move:
   geometry script and its contract, the groups of a built geometry, groups
   that share a piece and their checks, importing a CAD file, and the
   geometry's file format.
-- [`contracts/mesh.md`](contracts/mesh.md) — the mesh layer on one page;
-  the mesh card, `mesh/<recipe>.toml`, an engine-neutral description naming
-  no mesher; the mesh's check; and each engine's route to the mesh — its
-  meshers and conversions, the report of each group's regions — ElmerGrid's
-  and NGSolve's reading of Gmsh's mesh as measured.
+- [`contracts/mesh.md`](contracts/mesh.md) — the mesh card,
+  `mesh/<recipe>.toml`, an engine-neutral description naming no mesher; the
+  mesh's check; and each engine's route to the mesh: its meshers, its
+  conversions, how each card key maps onto their settings, the report of
+  each group's regions, and what ElmerGrid, Netgen's reader of Gmsh's mesh
+  and Netgen's meshing keep, as measured.
 - [`contracts/models.md`](contracts/models.md) — how a calculation is described
   once, a study naming no engine, solved by the engine chosen when it is
   solved, matched against that engine's map, its rows declared and proven —

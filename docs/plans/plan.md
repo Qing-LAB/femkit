@@ -1285,9 +1285,20 @@ case's customized input edited since its prep refused at the next prep,
 ### M9 — Maxwell and analysis
 
 **Purpose.** Frequency-domain Maxwell in both engines, and the analyses a
-study needs. **Needs** T and J; M4 for cluster scale; M8 if a line of the match needs a
-customization; whether absorbing layers are drawn by the geometry script or
-added by the mesh step, the person's (`mesh.md` § 3).
+study needs.
+
+**Needs:**
+
+- T and J;
+- M4 for cluster scale;
+- M8 if a line of the match needs a customization;
+- the person's decision on how absorbing layers are made (`mesh.md` § 3).
+  They are layer domains NGSolve needs to truncate an open domain, and
+  Elmer does not. Two ways are open:
+  - the route of the engine that needs them makes them, from the open
+    boundary;
+  - or the geometry script draws them, and they are used only when that
+    engine solves.
 
 **Carries**: `maxwell` — its data file and science document; the phasor sign
 and peak or RMS; the `frequency` step kind, supplying the wavelength or
@@ -1321,10 +1332,10 @@ averaged observables, the correlation of complex field or intensity
 profiles, the shift of dominant peaks, sign and phase consistency, the
 energy-balance residual — and spectra, each an observable over a case's
 loop, their resonance wavelength and linewidth; failed runs, and runs whose solver did not
-converge, analyzable and labeled. Convergence analysis is withdrawn (the
-person, 2026-11-28; [ADR 0027](../decisions/0027-the-translation.md)
-decision 17): a convergence study is the person's, a study with mesh sizes
-on an axis, computed in their own script, which femkit runs as any study.
+converge, analyzable and labeled. Convergence analysis is not femkit's
+([ADR 0027](../decisions/0027-the-translation.md) decision 17): a
+convergence study is the person's, a study with mesh sizes on an axis,
+computed in their own script, which femkit runs as any study.
 After
 M9: a step's `takes_from`, couplings and repeated steps (`models.md` § 4.5),
 electromagnetic and Joule heating first; with them, the repeated steps'
@@ -1449,7 +1460,7 @@ the page can act as the person.
 ## 5. Questions for the person
 
 Each step's questions are asked when it starts, each written in its
-step's entry: T's slice 4's, M8's, M4's, V's, and J's parked fixes.
+step's entry: T's slice 4's, M8's, M4's, M9's, V's, and J's parked fixes.
 
 ## 6. Decisions not yet in a contract
 

@@ -410,9 +410,10 @@ flowchart LR
      twice. With `all` beside the halves, every permittivity 1 and a
      charge on the right side, the potential there is 0.5 for 1.
    - **`ReadGmsh`** names each element after the first group it meets on
-     its piece, and adds every line Gmsh wrote. With `sides` first,
-     `bottom_a` is gone, and `sides` measures 2.5 for 2. With `bottom_a`
-     first, `sides` measures 1.5, and `bottom_a` 1.0 for 0.5.
+     its piece, and adds every line Gmsh wrote, as Netgen's source of it
+     shows (`python/read_gmsh.py`). With `sides` first, `bottom_a` is
+     gone, and `sides` measures 2.5 for 2. With `bottom_a` first, `sides`
+     measures 1.5, and `bottom_a` 1.0 for 0.5.
    - **Netgen's meshing**, in 2-D and 3-D: Netgen keeps the name
      `bottom_a+sides` on the shared edge. Each group, taken as the union
      of its regions, measures its geometry's, each to 3e-14. In 2-D,
