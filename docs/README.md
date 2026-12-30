@@ -319,8 +319,10 @@ Moving or merging a document is a review, not a file move:
   every read and write passes through, the check frame, what femkit writes
   into a project, and the states of a part.
 - [`contracts/materials.md`](contracts/materials.md) — the property list, the
-  material format, the global and local libraries, a property's data for a
-  case, importers.
+  variables and dispersion models, the material format, the global library
+  and a project's own, how a material is found, how a component assigns
+  materials, a property's data for a case, the importers, and that no
+  material states an engine's keyword for a property.
 - [`contracts/geometry.md`](contracts/geometry.md) — the geometry script, its
   contract, the groups of a built geometry, and importing.
 - [`contracts/mesh.md`](contracts/mesh.md) — the mesh layer on one page;

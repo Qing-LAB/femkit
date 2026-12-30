@@ -329,7 +329,13 @@ has not given yet; such an item is built only after it.
         (`envs.md` § 8); ADR 0028 decision 1 quotes the person's words
         only for the home's rule;
       - the manager asked for even when only one is found
-        (`envs.md` § 8.1).
+        (`envs.md` § 8.1);
+    - the materials' own decisions:
+      - a property in a body the physics holds is unspecified, and asking
+        for it gives nothing, never an error (`materials.md` § 6);
+      - two materials giving one body piece two values stopped before the
+        engine, as two values that fix the unknown are (`materials.md` § 6;
+        `geometry.md` § 5.1).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -688,13 +694,17 @@ reaches read against its code by the review with nothing left differing.
   the section chosen with the person; and an observable's `takes.forms`
   help names a form a translator gives beside `form/nodes`, as a
   translator's `takes` help does.
-- **Marked not built in the contracts, held here**: the store's
-  provenance naming the environment and the run that computed a study's
-  kept values (`models.md` § 3); a complex field's formula or array, where
-  its field allows a complex value (`models.md` § 3); the flowchart's
-  detail inside a translator, the form it gives with what its declaration
-  says that form holds, an object type of the layout's with its page words
-  and icon (`models.md` § 11.2).
+- **Marked not built in the contracts, held here**:
+  - the store's provenance naming the environment and the run that
+    computed a study's kept values (`models.md` § 3);
+  - a complex field's formula or array, where its field allows a complex
+    value (`models.md` § 3);
+  - the flowchart's detail inside a translator, the form it gives with what
+    its declaration says that form holds, an object type of the layout's
+    with its page words and icon (`models.md` § 11.2);
+  - where each material was found, the project's or the library's, with the
+    dataset and its source, in every run's log and in every result
+    (`materials.md` § 4; ADR 0014 decision 3).
 - **The geometry and mesh folders, left**: each stage program's argument
   order held to the roles its stage kind, mesher or converter declares,
   which it unpacks by position today; `mesh/view`, each mesh's copy
@@ -1092,7 +1102,8 @@ where to paste one; the palette of each template's parts (`web.md` § 8.3);
 the card words' colour tokens in the page's styles, `web build` run again;
 the narrow screen's drawers seen in a browser; the manual's chapter of the
 page — its workspaces and the two drawings — and chapter 1's "The web
-page" made true. Left of the text editor: an address for `definitions.py`,
+page" made true; each assignment's dataset and its source shown beside it
+(`materials.md` § 4). Left of the text editor: an address for `definitions.py`,
 so the editor can save it; CodeMirror's own words (its search panel's) from
 the declaration (`EditorState.phrases`); the artifact `geometry/groups` and
 the document `groups` tied by a declaration, not two literals in
@@ -1261,7 +1272,11 @@ frequency, with which a case takes a material's table or model at its value —
 the interpolation, the models, the equivalent form and the convention, built
 as functions and checked
 ([`../contracts/materials.md`](../contracts/materials.md) § 6); a complex
-constant as a dataset; whether refractiveindex.info's wavelengths are vacuum
+constant as a dataset; how each engine writes one value as several
+keywords, a complex value's real and imaginary parts or a tensor's
+components, measured and its rows joined to the engine's map
+([`../contracts/materials.md`](../contracts/materials.md) § 8); whether
+refractiveindex.info's wavelengths are vacuum
 wavelengths, measured before its data enters a spectrum
 ([`../science/material-data.md`](../science/material-data.md) § 4);
 `radiation` and each engine's truncation — NGSolve's perfectly matched

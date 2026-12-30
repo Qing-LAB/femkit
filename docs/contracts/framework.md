@@ -377,7 +377,7 @@ reads code ([`testing.md`](testing.md) § 3).
 | configuration | [`config.md`](config.md) |
 | environments and their deployment: definitions, the toolchain, manager kinds, installs, checks, `env`, `doctor` and `env bootstrap`, the install script, and how every process enters an environment | [`envs.md`](envs.md) |
 | the projects root, a project's tree, its parts, addresses, the one door, the check frame, what femkit writes into a project, and the states of a part | [`projects.md`](projects.md) |
-| the property list, materials, libraries and importers | [`materials.md`](materials.md) |
+| the property list, the variables and dispersion models, the material format, the global library and a project's own, how a material is found, how a component assigns materials, a property's data for a case, the importers, and that no material states an engine's keyword for a property | [`materials.md`](materials.md) |
 | the geometry script's contract, and the groups of a built geometry | [`geometry.md`](geometry.md) |
 | mesh recipes, the mesh's check, and how each engine's route realises the mesh | [`mesh.md`](mesh.md) |
 | the design layer: the phases, the stage kinds and how the chosen engine's route composes them into a study's stages, each stage's record, the artifacts, the tools' place in a route, a study's graph, and a change's impact | [`workflow.md`](workflow.md) |

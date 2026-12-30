@@ -621,10 +621,9 @@ next -- prep a study:
 ```
 
 The library's material is listed with its file's whole path, since it lies
-outside the project. Every case `study prep` writes says where each
-material was found, and the dataset and source it used. Prep needs this
-machine's record (chapter 7); this session has none, so it writes no case,
-and `case list` shows the one case the study makes:
+outside the project. Prep needs this machine's record (chapter 7); this
+session has none, so it writes no case, and `case list` shows the one case
+the study makes:
 
 ```console
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
