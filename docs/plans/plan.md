@@ -346,7 +346,11 @@ has not given yet; such an item is built only after it.
         its reason;
       - a formulation cut into a family and a step kind (`models.md` § 4),
         amending ADR 0008's scope, which makes eigenproblems and coupled
-        problems formulations of their own.
+        problems formulations of their own;
+      - a step of one physics naming it by one name, while femkit holds a
+        step's physics as a list (`models.md` § 5.1);
+      - one dimension, one set of coordinates and one unit in an
+        observables part (`models.md` § 5.2).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -652,7 +656,8 @@ with no label of how a line is written and no run tied to each row
 (`translation.md` §§ 5, 8; ADR 0034). For `electrostatics` in `elmer` and
 `ngsolve` — `case match` and `study match`, each with the one `--engine`
 field, reporting each line's outcome by the map (`translation.md` §§ 2,
-5); the extension points; the load check refusing a map's row no benchmark
+5); `case list` showing each case's match in each engine that solves it
+(`models.md` § 5.3); the load check refusing a map's row no benchmark
 exercises (`models.md` § 4.3); the proof record's schema; each row's digest
 in a solve's record;
 `formulation verify --engine`,
@@ -1273,9 +1278,9 @@ a customization, an uploaded one included, reaches the study (`web.md` § 5,
 § 7); and, put to the person, whether customizations and truncations stay
 in the study's `[solve.<engine>]`, as ADR 0025 decision 1 put it, beside
 the study's table of that engine's own options (`models.md` § 5.1), or
-move to the translation's side. With it, the study's `[solve.<engine>]` —
-what only one engine has, under its name, applying only when that engine
-solves (`models.md` § 5.1): customizations; truncations with M9. M8 starts from the lightest: the
+move to the translation's side. With it, the study's `[solve.<engine>]`,
+holding customizations, and truncations with M9, each applying only when
+that engine solves (`models.md` § 5.1). M8 starts from the lightest: the
 engine's own options, built (`models.md` § 5.1), and the map's hooks
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decision 11); its start weighs whether those, with the person's scripts
@@ -1300,7 +1305,8 @@ study needs.
 - T and J;
 - M4 for cluster scale;
 - M8 if a line of the match needs a customization;
-- the person's decision on how absorbing layers are made (`mesh.md` § 3).
+- the person's decision on how the layers of a perfectly matched layer are
+  made (`mesh.md` § 3).
   They are layer domains NGSolve needs to truncate an open domain, and
   Elmer does not. Two ways are open:
   - the route of the engine that needs them makes them, from the open
@@ -1378,8 +1384,10 @@ no VTK in the control process.
 
 ### The bowtie
 
-**Purpose.** The study this plan exists for (its data, § 8). **Needs** M9; M4
-on the cluster.
+**Purpose.** The study this plan exists for (its data, § 8). Its ladder may
+refine the gap's mesh adaptively (`science/electromagnetics.md`), so the
+study's adaptivity block (`models.md` § 5.1) is built with it. **Needs** M9;
+M4 on the cluster.
 
 **Acceptance.** The classical model converged over its numerical ladder and
 cross-checked between Elmer and NGSolve before any physical study; then the

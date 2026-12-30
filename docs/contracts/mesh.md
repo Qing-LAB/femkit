@@ -284,9 +284,10 @@ route names, and its conversion is the same whatever the count
 ([`definitions.md`](definitions.md) § 4; [`jobs.md`](jobs.md) §§ 4, 4.1).
 ElmerGrid's cut is measured in § 3.2.
 
-Absorbing layers are layer domains an engine such as NGSolve needs to
-truncate an open domain. Whether the geometry script draws them or the
-engine's route adds them is not decided yet (plan § 4, M9).
+The layers of a perfectly matched layer are layer domains an engine such
+as NGSolve needs to truncate an open domain. Whether the geometry script
+draws them or the engine's route adds them is not decided yet (plan § 4,
+M9).
 
 ### 3.1 A conversion, and the report
 
