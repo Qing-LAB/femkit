@@ -323,8 +323,10 @@ Moving or merging a document is a review, not a file move:
   and a project's own, how a material is found, how a component assigns
   materials, a property's data for a case, the importers, and that no
   material states an engine's keyword for a property.
-- [`contracts/geometry.md`](contracts/geometry.md) — the geometry script, its
-  contract, the groups of a built geometry, and importing.
+- [`contracts/geometry.md`](contracts/geometry.md) — what a component is, the
+  geometry script and its contract, the groups of a built geometry, groups
+  that share a piece and their checks, importing a CAD file, and the
+  geometry's file format.
 - [`contracts/mesh.md`](contracts/mesh.md) — the mesh layer on one page;
   the mesh card, `mesh/<recipe>.toml`, an engine-neutral description naming
   no mesher; the mesh's check; and each engine's route to the mesh — its

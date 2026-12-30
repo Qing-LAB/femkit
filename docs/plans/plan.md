@@ -335,13 +335,19 @@ has not given yet; such an item is built only after it.
         for it gives nothing, never an error (`materials.md` § 6);
       - two materials giving one body piece two values stopped before the
         engine, as two values that fix the unknown are (`materials.md` § 6;
-        `geometry.md` § 5.1).
+        `geometry.md` § 5.1);
+    - the geometry's own decision: groups that share a piece handled by
+      one fact, one declaration and two checks, each with one home
+      (`geometry.md` § 5.1).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
 
-    With it, every note in code that states a tool's behaviour without the
-    tool's version is held to `conventions.md` § 3. Among them:
+    With it, every note in code is held to `conventions.md` § 3. Two kinds
+    are known to fall short.
+
+    The first kind is notes that state a tool's behaviour without the
+    tool's version. Among them:
     - the `killed` notes of `elmer.toml` and `ngsolve.toml`, GCC's and
       NVCC's words, which `envs.md` § 2.3 quotes too, and
       `test_bootstrap.py`'s `NVCC_KILLED`;
@@ -352,6 +358,11 @@ has not given yet; such an item is built only after it.
       `elmergrid.toml` and `readgmsh.toml`;
     - `stages/carry.py`;
     - `programs.toml`'s timing of a definitions run.
+
+    The second is notes loose about what their code reads, such as
+    `meshers/given.toml`'s "the geometry's groups": the pass-through maps
+    the promised groups its recipe document hands it, never the geometry's
+    `groups.json`.
     M.
 
 **The translation, the rest (T)**
@@ -724,16 +735,28 @@ reaches read against its code by the review with nothing left differing.
   them; `jobs.md` § 5.1's lists of a run's records, which the format pages
   render; the "newest finished run" of ADRs 0022 and 0025's status lines
   brought to the one wording, the newest run, which must be finished.
-- **The manual**, brought along by each slice: a field's formula and data,
-  and chapter 2's templates with `charged_square` among them (slice 4);
-  proving an engine on a fresh machine — `formulation verify`, the
-  benchmark jobs launched, `formulation record` and its outcome, the
-  benchmarks as accuracy on easy exact problems — and `study match`
-  (slice 5); a geometry chapter, with worked examples of a geometry
-  script, a meshing script's pass-through among them, each run by the
-  basic or engine tier so none goes stale (`geometry.md` § 2);
-  per-command manual chapters, once `api.md` § 4 says so; `schema docs`
-  and `web build` run again with each.
+- **The manual**, brought along by each slice:
+  - a field's formula and data, and chapter 2's templates with
+    `charged_square` among them (slice 4);
+  - proving an engine on a fresh machine, and `study match` (slice 5).
+    Proving an engine covers:
+    - `formulation verify`;
+    - the benchmark jobs launched;
+    - `formulation record` and its outcome;
+    - the benchmarks as accuracy on easy exact problems;
+  - a geometry chapter (`geometry.md` § 2), with worked examples of a
+    geometry script, each run by the basic or engine tier so none goes
+    stale:
+    - naming faces again after a split;
+    - a finer size near a point;
+    - a structured layer by extrusion;
+    - a transfinite block;
+    - a rounded tip;
+    - a STEP file imported with its bodies' names, by a script of the
+      chapter's own, before femkit's standard import script;
+    - a meshing script's pass-through;
+  - per-command manual chapters, once `api.md` § 4 says so;
+  - `schema docs` and `web build` run again with each.
 - **Left by R1** (2026-12-02): Elmer's `full` and `Axi Symmetric` measured
   — which coordinate Elmer takes as the radius, for axes `x` and `y`; what
   Elmer writes on several ranks measured, and whether the outputs check
