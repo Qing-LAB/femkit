@@ -351,6 +351,8 @@ has not given yet; such an item is built only after it.
         step's physics as a list (`models.md` § 5.1);
       - one dimension, one set of coordinates and one unit in an
         observables part (`models.md` § 5.2);
+      - a command on a whole project named `project …`, whichever package
+        declares it (`models.md` § 11.1);
     - the translation's own decision: a parser's reading of its run is one
       pass, `progress`, which its status ends and the monitor runs, so the
       monitor has no reader of its own (`translation.md` § 13.3).
@@ -1358,7 +1360,9 @@ computed in their own script, which femkit runs as any study.
 
 After M9:
 
-- a step's `takes_from`, couplings and repeated steps (`models.md` § 4.5),
+- several steps in one study and their order, a step kind's declared
+  products and a later family's acceptance of a quantity by its dimension,
+  couplings and repeated steps (`models.md` §§ 4.2, 4.5, 5.1),
   electromagnetic and Joule heating first; with them, the repeated steps'
   method and relaxation, and whether a step may have a mesh of its own,
   its field transfer stated in the coupling, done by the engine, reported

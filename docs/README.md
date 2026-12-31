@@ -334,13 +334,19 @@ Moving or merging a document is a review, not a file move:
   each group's regions, and what ElmerGrid, Netgen's reader of Gmsh's mesh
   and Netgen's meshing keep, as measured.
 - [`contracts/models.md`](contracts/models.md) — how a calculation is described
-  once, a study naming no engine, solved by the engine chosen when it is
-  solved, matched against that engine's map, its rows declared and proven —
-  proven for accuracy on easy exact benchmarks, never a convergence rate —
-  decided on, customized and prepared — what prep writes for each solve, its
-  record of what the solve was prepared for, its review and its locks — and
-  its observables computed after each case's solve by the person's script,
-  kept in the one store; results and analyses.
+  once, with no engine: what a project adds to its tree, its definitions,
+  the typed value and the one store, a physics, how a quantity is written
+  and shown, the formulations with their step kinds and benchmarks, and
+  several physics in one study; studies, observables parts, how a study's
+  axes make cases or each case's loop, and a case's ID; a case matched
+  against the map of the engine chosen to solve it, the match report, and
+  each engine's rows proven for accuracy on easy exact benchmarks, never a
+  convergence rate; what prep does with each line,
+  customizations, and each solve's preparation, its record, its review and
+  its locks; the observables computed after each engine's solve by the
+  person's script; analyses; the commands of the `models` and `results`
+  domains, the project as a graph, where each part lives, and the refusals
+  of its rules.
 - [`contracts/workflow.md`](contracts/workflow.md) — the design layer: the
   flowchart's phases; the stage kinds, declared as data, composed into a
   case's stages by the chosen engine's route; each stage's record; a

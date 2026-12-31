@@ -1460,7 +1460,7 @@ class Issue(Model):
 - **In a project, a finding is made through the door.**
   `door.finding(opened, address, …)` reads the file from the address, and
   writes the key from its path. A part's check makes one with
-  `Checking.issue` ([`models.md`](models.md) § 11.1).
+  `Checking.issue` ([`projects.md`](projects.md) § 6).
 
 ## 11. Units — `core/units.py`
 

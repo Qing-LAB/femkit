@@ -2004,7 +2004,7 @@ The **templates** are femkit's project templates
 ([`projects.md`](projects.md) § 7): whole, working projects, each key with
 its help as a comment. The page shows each template's parts to copy into a
 file of the person's. `project new` copies one whole
-([`models.md`](models.md) § 11.1). No value is asked for field by field
+([`projects.md`](projects.md) § 7). No value is asked for field by field
 ([ADR 0015](../decisions/0015-the-persons-files.md)).
 
 Built:

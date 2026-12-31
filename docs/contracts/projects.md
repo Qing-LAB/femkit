@@ -716,8 +716,7 @@ project's lock.
 
 **A template the person asks for.** `project new NAME --from SOURCE` copies
 one of femkit's project templates, or one of the person's own projects. The
-copy is built apart and moved into place, never over a project already there
-([`models.md`](models.md) § 11.1).
+copy is built apart and moved into place, never over a project already there.
 
 - A template is named bare (`laplace_square`), and a project by its path
   from the root. A name that is both is refused, naming both. Without
