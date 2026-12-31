@@ -40,83 +40,149 @@ where a line here says so, and says why.
 A study prepared for a machine has one **run folder**,
 `runs/<study>/<machine>/`. It holds a **stage folder** for each stage prep
 writes, `<kind>/<id>/`, named by the stage's ID
-([`workflow.md`](workflow.md) § 4), and a **job folder** for each of the
-study's jobs, `jobs/<job>/` (§ 1.2). The projects domain forms each path,
-as the layout declares it ([`projects.md`](projects.md) § 2). `study prep`
-writes every stage folder and job folder (§ 1.1).
+([`workflow.md`](workflow.md) § 4). It also holds a **job folder** for each
+of the study's jobs, `jobs/<job>/` (§ 1.2). The projects domain forms each
+path, as the layout declares it ([`projects.md`](projects.md) §§ 4, 6).
+`study prep` writes every stage folder and job folder (§ 1.1).
 
-- **A machine, once set, never changes** (the person: "when a machine is
-  set for a job, it is set, no changing"). The run folder's machine is the
-  one its path names, and no prep prepares a folder of it for another.
-- **The run folder is named by the record's name**: `local` for this
-  machine's own record, `NAME` for `<config>/machines/NAME.toml` (§ 9).
-  On the machine a run folder was prepared for, it is found by its
-  machine's identity, never by the record's name here: prep and every
-  reader take the run folder whose copy of its machine's record names this
-  machine's identity (§ 9.3). So a study prepared on the workstation for
-  `cluster-a` and copied to the cluster is that cluster's run folder there,
-  whatever its own record is named, and no second one is made (the person,
-  2026-12-10). Where two run folders' copies name this machine's identity,
-  a command not given `--machine` is refused, `machine-unchosen`, naming
-  both, with a step for each (§ 3).
-  Every command that reads a study's run facts names the machine by
-  `--machine`, one request field, `jobs.requests.machine`;
-  [`framework.md`](framework.md) § 7.2 lists them. A job command names a
-  folder, whose path names its run folder. `case list` shows cases alone,
-  the design layer, and takes no `--machine` ([`workflow.md`](workflow.md)
-  § 7).
-- **A run folder carries its machine's record.** Each of its folders keeps
-  a copy of the machine's record, taken at its first prep, and every later
-  prep and run of the folder reads that copy (§ 3, step 2). Prep, and every
-  command given `--machine NAME`, refuse a run folder whose copy names
-  another machine than the record `NAME` names here: `machine-differs`,
-  naming both. So a project moved whole, with its runs, to another machine
-  is never read there as that machine's. The machine is told by its
-  identity, by the one rule of `record.of_this_machine` (§ 9.3).
+```mermaid
+flowchart TB
+  S["the study's stages,<br/>each by its ID"]
+  S -->|"prepared for this machine"| R["runs/&lt;study&gt;/local/"]
+  S -->|"prepared for cluster-a"| R2["runs/&lt;study&gt;/cluster-a/<br/>the same stages, by the same IDs,<br/>and jobs of its own"]
+  R --> JG["jobs/geometry/<br/>the geometry job"]
+  R --> JC["jobs/size-0.05m-elmer/<br/>a case's job"]
+  R --> FG["geometry/&lt;id&gt;/"]
+  R --> FM["mesh/&lt;id&gt;/"]
+  R --> FC["convert/&lt;id&gt;/"]
+  R --> FS["solve/&lt;id&gt;/"]
+  R --> FR["read/&lt;id&gt;/"]
+  R --> FO["observe/&lt;id&gt;/"]
+  JG -.->|"lists"| FG
+  JC -.->|"lists, in order"| FM
+  JC -.-> FC
+  JC -.-> FS
+  JC -.-> FR
+  JC -.-> FO
+```
+
+#### A machine, once set, never changes
+
+The run folder's machine is the one its path names. No prep prepares a
+folder of it for another machine
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 7).
+
 - **A second machine is a second run folder.** A study prepared for the
   cluster and for this machine has two run folders, each set once. The
   design layer is untouched: a stage has the same ID in both
   ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-  decision 1). This departs from the earlier tool, which sets a
-  calculation to the machine its copy names and prepares one for another
-  machine by a restore and a new prep; femkit needs neither, since the
-  design layer names no machine (ADR 0037, departure 5).
-- **The study's run folder is what you copy.** A stage folder or a job
-  folder moved alone is not portable, since the links its runs hold point
-  into the run folder (§ 4.1).
+  decisions 1, 7).
+- **The study's run folder is what the person copies.** A stage folder or a
+  job folder moved alone is not portable, since the links its runs hold
+  point into the run folder (§ 4.1).
 
-**The opened run folder.** femkit reads a run folder through one object,
-the opened run folder: the run door ([`framework.md`](framework.md) § 5).
-It lies in its own module, `jobs/folder.py`, above the stage and job tables
-of `jobs/stages.py` (§ 5.5). Those lie past the run table, and
-`jobs/runs.py` reads one run (§ 5.2) and one job's start and end records
-(§ 5.1). Every reader of a study's stages,
-jobs and runs on a machine reads them through it: `study prep`,
-`study flow`, `case show`, `result show`, a save's impact, and the job
-commands of § 8.
+#### Which run folder is a machine's
+
+- **A run folder is named by the record's name**: `local` for this
+  machine's own record, `NAME` for `<config>/machines/NAME.toml` (§ 9).
+- **On the machine a run folder was prepared for, it is found by that
+  machine's identity**, never by the record's name there. Prep and every
+  reader take the run folder whose copy of its machine's record names this
+  machine's identity (§ 9.3). So a study prepared on the workstation for
+  `cluster-a` and copied to the cluster is that cluster's run folder there,
+  whatever its own record is named, and no second one is made.
+- **Two run folders of this machine.** Where two run folders' copies name
+  this machine's identity, a command not given `--machine` is refused,
+  `machine-unchosen`, naming both, with a step for each (§ 3).
+- **A command names the machine by `--machine`.** Every command that reads
+  a study's run facts takes it, as one request field,
+  `jobs.requests.machine`; [`framework.md`](framework.md) § 7.2 lists those
+  commands. A job command names a folder, whose path names its run folder.
+  `case list` shows cases alone, the design layer, and takes no `--machine`
+  ([`workflow.md`](workflow.md) § 7).
+
+#### A run folder carries its machine's record
+
+Each stage folder and job folder of a run folder keeps a copy of the
+machine's record, taken at its first prep. Its runs read that copy. Which
+record each step of a later prep reads is § 3, step 2's.
+
+Every command that takes the machine holds its run folder to it, however the
+machine is chosen: named by `--machine`, found by its identity, or `local`
+(above; § 3, step 2). A run folder whose copy names another machine than the
+record taken here is refused, `machine-differs`, naming both. Prep,
+`case show`, `result show` and `result compare` refuse it; `study flow`
+carries the refusal as a warning ([`workflow.md`](workflow.md) § 7). So a
+project moved whole, with its runs, to another machine is never read there as
+that machine's. The machine is told by its identity, by the one rule of
+`record.of_this_machine` (§ 9.3).
+
+#### What its folders hold
+
+Every file of a stage folder, a job folder and a run is declared in the run
+layer's catalogue, which `schema docs` renders into
+[`../formats/jobs.md`](../formats/jobs.md) (§ 1.1).
+
+- **A stage folder holds no scheduler header.** The header lies in its
+  job's folder, since a job is what is sent (§ 4.4).
+- **femkit's programs lie in a stage folder as one zip** (§ 1.1).
+- **A job folder** holds `job.sh`, the job's request and the job's own
+  records (§ 4.2).
+- **Runs are numbered from 1, in three digits**: `run-001`, `run-002`, …
+  The number is padded so that a folder's runs list in their order. Each
+  run takes the next unused number. The catalogue's `run-NNN` is the one
+  home of that name (§ 1.1).
+- **The prepared files stay in the stage folder**, beside the request,
+  where each prep writes them. Each run takes copies of them when it opens
+  (§ 4.1). So every run, the first included, is a copy of them, and
+  preparing a folder opens no run.
+
+#### The opened run folder
+
+femkit reads a run folder through one object, the opened run folder: the
+run door ([`framework.md`](framework.md) § 5). It lies in its own module,
+`jobs/folder.py`, above the stage and job tables of `jobs/stages.py`
+(§ 5.5). Those lie past the run table, and `jobs/runs.py` reads one run
+(§ 5.2) and one job's start and end records (§ 5.1).
+
+Every reader of a study's stages, jobs and runs on a machine reads them
+through it:
+
+- `study prep` and `study flow`;
+- `case show`, `result show` and `result compare`;
+- a save's impact;
+- the job commands of § 8.
+
+It holds to these rules:
 
 - **Opened from the project, or from a folder alone.** From the opened
   project, it is opened with a study and a machine, at the run folder the
   door forms, `runs/<study>/<machine>/` ([`projects.md`](projects.md) § 6).
-  From a folder alone, it is opened as `job status`, `job launch`,
-  `job cancel` and `job list` name one, and as a run folder copied with no
-  project is read. The machine is then read from the folder's path, and the
-  study is known where a project holds the folder. Opened either way, it is
-  the same object.
+  From a folder alone, it is opened as a job command names one (§ 8), and as
+  a run folder copied with no project is read. The machine is then read from
+  the folder's path, and the study is known where a project holds the
+  folder. Opened either way, it is the same object.
 - **Its folders found by the layout's forms.** Its stage folders,
   `<kind>/<id>/`, and its job folders, `jobs/<name>/`, are found where the
   layout's forms put them ([`projects.md`](projects.md) § 4). It never
   walks the project's files.
-- **Each record read once.** A stage's request, its `stage.json`, its
-  `prepared.json`, its copy of the machine's record, and each run's records
-  are each read once, when first asked. They are held for the invocation: a
-  command, or a call the page makes ([`api.md`](api.md) § 2.4). Each state
-  is held once observed. So a stage that every later stage of its job asks
-  about is observed once, and every caller reads the same state. A stage
-  placed where prep would write it is held apart from the stage as it
-  lies, since prep's placement answers by prep's own match: prep's basis
-  reads each stage as it lies, its plan each as placed, and a stage asked
-  once it was placed answers as placed ([`workflow.md`](workflow.md) § 7).
+- **Each file read once.** Each of these is read once, when first asked:
+  - a stage's request;
+  - its `stage.json`;
+  - its `prepared.json`;
+  - its copy of the machine's record;
+  - each run's records.
+
+  They are held for the invocation: a command, or a call the page makes
+  ([`api.md`](api.md) § 2.4). Each state is held once observed. So a stage
+  that every later stage of its job asks about is observed once, and every
+  caller reads the same state.
+- **A stage placed where prep would write it is held apart from the stage
+  as it lies**, since prep's placement answers by prep's own match. Prep's
+  basis reads each stage as it lies, and its plan each as placed. A stage
+  asked once it was placed answers as placed
+  ([`workflow.md`](workflow.md) § 7).
 - **One gatherer of a stage's facts** (§ 5.5). It takes them from the run
   folder itself: the machine from its path, the job from the stage's
   `prepared.json`, and the engine from its `stage.json`. Where its
@@ -131,370 +197,512 @@ commands of § 8.
   engine the command was asked, where it was asked one
   ([`models.md`](models.md) § 11.1).
 
-Every file of a stage folder, as femkit writes it today, with its writer, its
-readers and whether a run takes a copy of it, is rendered from the
-catalogue (§ 1.1) into [`../formats/jobs.md`](../formats/jobs.md).
+#### One rule for every path femkit composes into a step
 
-Runs are numbered from 1, in three digits: `run-001`, `run-002`, … Each run
-takes the next unused number. The catalogue's `run-NNN` is the one home of
-that name (§ 1.1). The prepared files stay in the stage folder, and each
-run takes copies of them when it opens (§ 4.1). So preparing a folder opens
-no run.
-
-This departs from the earlier tool in two ways. Its runs are numbered from
-`run-0`, not padded, and its prep opens `run-0` with the request, the inputs
-and the programs in it. femkit keeps the prepared files beside the request,
-where each prep writes them, so every run, the first included, is a copy of
-them. It pads the number so that a folder's runs list in their order.
-
-As decided, a stage folder holds the same files but two: its scheduler
-header lies in its job's folder, since a job is what is sent (§ 4.4), and
-femkit's programs are one zip, in place of a file for each program
-(§ 1.1). A **job folder** holds `job.sh`, the job's request and the
-job's own records (§ 4.2), each declared in the catalogue (§ 1.1).
-
-**One rule for every path femkit composes into a step.** A step for the
-machine the command runs on names a folder by its full path there, so the
-line runs wherever it is typed; the page sends full paths too. A step for
-another machine carries the machine it runs on (`Action.on`,
-[`web.md`](web.md) § 7.2), such as the launch of a job prepared for that
-machine. Such a step is a line for that machine, and is never run here. It
-names a folder from the project's own folder, `runs/…`, the line typed in
-the project's folder there, which femkit says above the lines it prints:
-that machine's projects root is not this one's. So on the cluster, a run
-folder found by its machine's identity is this machine's, and `job status`
-there names its folders by their full paths, never by a path stored for
-another machine. That is why nothing stores a path for a machine: a job's
-request names each folder of a step it ends with by its path from the
-job's own folder, as it names its stages, and each reader names it by this
-rule as it reads (§ 1.2); `job.sh` names each from its own folder as it
-runs, so a run folder copied anywhere prints lines that work there
-(§ 4.2). Every next step femkit composes carries the run folder's
-`--machine`, and `--project` where the others do: the line a job ends with
-(§ 1.2), prep's closing steps, and a stage's actions.
+- **A step for the machine the command runs on** names a folder by its full
+  path there, so the line runs wherever it is typed. The page sends full
+  paths too.
+- **A step for another machine** carries the machine it runs on
+  (`Action.on`, [`web.md`](web.md) § 7.2), such as the launch of a job
+  prepared for that machine. Such a step is a line for that machine, and is
+  never run here. It names a folder from the project's own folder,
+  `runs/…`, the line typed in the project's folder there. femkit says so
+  above the lines it prints, since that machine's projects root is not this
+  one's.
+- **Nothing stores a path for a machine.** On the cluster, a run folder
+  found by its machine's identity is this machine's, and `job status` there
+  names its folders by their full paths, never by a path stored for another
+  machine. A job's request names each folder of a step it ends with by its
+  path from the job's own folder, as it names its stages, and each reader
+  names it by this rule as it reads (§ 1.2). `job.sh` names each from its
+  own folder as it runs, so a run folder copied anywhere prints lines that
+  work there (§ 4.2).
+- **Every next step carries the run folder's `--machine`**, and `--project`
+  where the others do: the line a job ends with (§ 1.2), prep's closing
+  steps, and a stage's actions.
 
 ### 1.1 How femkit writes one
 
-- **One writer.** femkit writes a stage folder through one function,
-  `jobs.folders.write(folder, request, files)`. Before the folder's first
-  preparation, it writes the request, its inputs and the stage's record,
-  `stage.json`, which the workflow declares in `stages.toml`
-  ([`workflow.md`](workflow.md) § 4). The catalogue holds only a slot for
-  the stage's record, `<record>`. It writes a job folder's request the
-  same way. Nothing else writes into a stage folder but prep (§ 3), the
-  run script and the opener (§§ 4, 4.1), and the records of § 5.1.
-- **Folder writing** turns a stage of the design layer into its stage
-  folder. It uses the stage's kind and its tool
-  ([`workflow.md`](workflow.md) § 2.1), and the context below. Every value
-  folder writing reads is in this table, and nothing else reaches it. The
-  documents it writes are those the stage's record holds, each built by its
-  kind's one builder ([`workflow.md`](workflow.md) § 4):
+#### One writer
 
-  | kind | context read |
-  |---|---|
-  | geometry | the part's files it brings: the component's contract, its script, its declared files, and each zip module of the project's its script imports. It also reads the values its script reads, as its values document (below), lengths in the frame's unit, computed ones included. The case records them, and is their one source ([`geometry.md`](geometry.md) § 2) |
-  | mesh | the geometry stage's outputs its mesher reads, the recipe resolved, and the mesher's declaration |
-  | convert | the outputs of the stage before it on the route that its converter reads, taken, and the converter's declaration. It reads the groups the conversion keeps, as the `handed` document, which its check holds the report to ([`mesh.md`](mesh.md) § 3). It takes the geometry's groups from the run its mesh was made from, which its check holds to its converter's `keeps_shared`, carried in `handed` ([`geometry.md`](geometry.md) § 5.1) |
-  | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Where the route gives them, as Netgen does, the geometry's shapes too, taken from the run its mesh was made from, as the groups are. Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `on_groups` document, derived from the writer input, which the groups check reads ([`geometry.md`](geometry.md) § 5.1 says what it holds); the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`translation.md`](translation.md) § 7.2). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc` (not built yet: plan § 4, T, slice 4) |
-  | translate | the part's files it brings, `translator.toml` and `translate.py`. It takes each standard form its translator takes, from the read stage or the translate stage that gives it. It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and its function is called at each of its sets ([`workflow.md`](workflow.md) § 2.4) |
-  | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read stage, or a translate stage. Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1) |
-  | validate | the files its tool reads, taken from the stage it looks at, or along what that stage took ([`workflow.md`](workflow.md) § 2.1); its `validated` document; and its tool's declaration ([`validation.md`](validation.md) § 3; not built yet, plan § 4, H) |
-  | every kind | the stage's kind, the environment its job uses of its tool's family (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2) |
+femkit writes a stage folder through one function, `jobs.folders.write`. It
+writes a new folder whole: the request, its inputs and the stage's record,
+`stage.json`, which the workflow declares in `stages.toml`
+([`workflow.md`](workflow.md) § 4), with the files its first prep writes
+(§ 3). The catalogue holds only a slot for the stage's record, `<record>`.
+It writes a new job folder the same way.
 
-  A stage whose kind runs the person's script is handed the values its
-  script reads, found in its code, as its values document, `values.json`,
-  derived from its record ([`translation.md`](translation.md) § 9;
-  [`workflow.md`](workflow.md) § 4).
+Nothing else writes into a stage folder but these:
 
-  It writes the request (§ 2): the command and the check from the tool's
-  declaration, a form's command among them, and Elmer's cut (§ 4, block
-  11), each rendered by the one closed list of what a command may name
-  ([`workflow.md`](workflow.md) § 2.1); the `programs` they name; the
-  modules of femkit's the person's script it brings imports, `imports`;
-  `one_process` where the run layer's table says so (§ 1.3); the inputs
-  and the outputs; a file taken for each input from an earlier stage,
-  handed by its role where the kind is `by_role`; and the stage's counts
-  (§ 2). It writes the input documents and `stage.json`. The solve's
-  input is written byte for byte as prep's plan holds it: the text the
-  preview showed, in which the check found every line
-  ([`translation.md`](translation.md) § 7.7). There is one writer for every
-  stage. No stage folder holds anything of another stage's run. So every stage is
-  written by one prep, whether or not the stages it takes from have run
-  ([ADR 0027](../decisions/0027-the-translation.md) decision 5).
-- **One catalogue.** Every file of a stage folder, a job folder and a run is
-  declared once, in `femkit/data/jobs/files.toml`. Its entry gives the
-  file's name, its writer, its readers, and whether a run takes a copy of
-  it. The earlier tool keeps one catalogue of a run's files in the same
-  way.
-  - The catalogue is the file `jobs/layout.py` reads through the
-    per-invocation cache. Every name the code reads is declared there, or
-    the catalogue does not load.
-  - It also holds what the jobs domain says beside those files: each reason
-    the run script stops with (§ 4), and the lines a job ends with (§ 1.2).
-    What a stage a job holds says of that job is said once, in the stage
-    table's row `in_job` (§ 5.5).
-  - Each file's row says whether a run takes a copy of it as it opens
-    (`copied`), and `jobs/folders.copies` reads it there.
-  - `schema docs` renders each file's row, its writer, its readers and
-    whether a run takes a copy of it, into
-    [`../formats/jobs.md`](../formats/jobs.md). No contract draws a
-    folder's files again.
-- **Programs.** A request names femkit's own programs, `programs`, by their
-  path from `femkit/`, and, apart from them, the modules of femkit's the
-  person's script its stage brings imports, `imports`, the same way
-  ([`translation.md`](translation.md) § 9). A program may be a stage program, the person's
-  runner, the generic check of declared outputs, an engine's conversion,
-  an engine's solve entry, which runs femkit's main loop for an engine
-  whose input is a program, the engine's reader of a solve's log or
-  messages, or a validation's tool's program (not built yet, plan § 4,
-  H). Each is an entry of femkit's one table of its programs,
-  `femkit/data/programs.toml`
-  ([`envs.md`](envs.md) § 3.6).
-  - **Keyed by its path only.** A program a stage runs is keyed by its path
-    from `femkit/`, such as `"programs/stages/check_mesh.py"`, its one
-    name, and so is every module that travels, `"core/process.py"` among
-    them. An entry for a program an operation starts inside an environment
-    is keyed by a name, and states its `module` or its `command`. Each
-    entry is checked when it loads.
-  - **One name in a run and at home.** Each module that travels is
-    imported by its full name, `femkit.programs.documents`, in a run as in
-    femkit's own process ([`framework.md`](framework.md) §§ 1, 1.1), so no
-    module of femkit's shadows one its environment provides: Gmsh's meshing
-    program may import `gmsh` whatever its own file is named. The person's
-    own files that a stage brings keep their names, `observe.py` and
-    `translate.py`, and femkit's runners of them are named apart:
-    `observing.py` and `translating.py`.
-  - **The modules every such program has are declared once there**, each
-    marked `beside`: `programs/documents.py`, `core/process.py`,
-    `core/clock.py` and `core/sentence.py`.
-  - **Every other module travels by its own word.** An entry names in
-    `modules` only the modules its own file imports, beyond those beside.
-    Each of them is an entry too. One function follows the chain from each
-    program, `definitions/programs.reached`, which loading, prep and
-    `project stubs` read (the person, 2026-12-09: "this should be framework
-    and api level support, not a patching"). A chain that names a path
-    `programs.toml` does not hold is refused when it loads.
-  - For a program that runs the person's Python, its entry states
-    `timeout`, the time limit of each call into it, its one home. The
-    geometry's runner, `programs/runners/drawing.py`, which binds
-    `project.definitions` and runs a component's script whole
-    ([`geometry.md`](geometry.md) § 2), states none: the job's wall bounds
-    a geometry.
-  - **What every run carries is marked by what it does.** The opener, the
-    reader of "finished", the run of sets and the monitor each state their
-    `role` in their entry, one of that closed list. Every run carries them,
-    no stage names them, and the run script names each by its role, never
-    by its path.
-  - **No entry names an environment.** A stage's program runs where its
-    stage's tool runs, and an operation's program where the run layer's
-    table says its tool runs (§ 1.3). An environment's own checks and
-    builds run in that environment, by what they are.
-  - **femkit's programs travel as one zip**, built by one builder from
-    `programs.toml`: the programs every run carries, the stage programs and
-    the modules a stage's `imports` names, with every module their chains
-    reach, so no program and no script of the person's meets a missing
-    import in a run (the person's rule, "zip module"). Prep copies
-    the zip into each stage folder, and each run takes its copy (§ 4.1).
-    The run asks once whether it loads (§ 4, block 8).
-  - **How a run starts a program.** Every program of femkit's starts in a
-    run by one command form: `{python} {zip} <entry> [arguments]`. `{zip}`
-    is the run's copy of the zip, a name of the one closed list of what a
-    command may name ([`workflow.md`](workflow.md) § 2.1), and `<entry>`
-    its key. The zip holds each module at its path under `femkit/`, with
-    the `__init__.py` of each package on its way, which the builder adds
-    from the paths alone, and a small standard-library `__main__.py`. It
-    puts the zip's root alone on Python's path and runs the entry by its
-    module's name. Each package's `__init__.py` that travels holds its
-    docstring alone.
-  - A program `programs.toml` does not hold is refused, `no-such-program`.
-    Each program lies at its own path in the zip, so two programs of one
-    name, such as each engine's `parser.py`, never clash.
-  - A run never reads femkit's checkout. A checkout changed between prep
-    and a run never reaches the run.
-- **One process.** A request may state `one_process = true`, where the run
-  layer's table marks its stage's kind so (§ 1.3), as the earlier tool
-  marks an engine that runs one process. Such a request states
-  `ranks = 1`, and prep refuses another count. It runs with its own one
-  process inside a job that holds more (§ 1.2).
+- prep, which writes its files into a folder already written (§ 3,
+  step 7);
+- the run script and the opener (§§ 4, 4.1);
+- the records of § 5.1.
+
+#### Folder writing
+
+**Folder writing** turns a stage of the design layer into its stage folder.
+One folder writing serves every kind. It uses the stage's kind and its tool
+([`workflow.md`](workflow.md) § 2.1), and the context below. Every value
+folder writing reads is in this table and the detail below it, and nothing
+else reaches it. The documents it writes are those the stage's record holds,
+each built by its kind's one builder ([`workflow.md`](workflow.md) § 4).
+
+| kind | context read |
+|---|---|
+| geometry | The part's files it brings, and the values its script reads. |
+| mesh | The geometry stage's outputs its mesher reads, the recipe resolved, and the mesher's declaration. |
+| convert | The mesh it takes, the geometry's groups, its `handed` document, and the converter's declaration. |
+| solve | The route's mesh, report and shapes, the geometry's groups, and what prep's plan holds for the case. |
+| translate | The part's files it brings, the standard forms it takes, the values its script reads, the modules it imports, and the case's loop. |
+| read | The solve's files and the mesh report it takes. |
+| observe | The part's files it brings, the standard forms, the solve's files and the mesh report it takes, the values its script reads, the modules it imports, and the case's loop. |
+| validate | The files its tool reads, its `validated` document and its tool's declaration (not built yet, plan § 4, H). |
+| every kind | The stage's kind, the environment its job uses of its tool's family (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2). |
+
+Each kind's inputs from earlier stages, by their roles and sources, are
+[`workflow.md`](workflow.md) § 2.1's (*Each kind*, and *Where each input
+comes from*). Which run each is taken from is the opener's, at the run's
+start, never prep's (§ 4.1). Folder writing reads these too:
+
+- **The geometry.** It reads the component's contract, its script, its
+  declared files, and each zip module of the project's that its script
+  imports. It reads the values its script reads, as its values document
+  (below): lengths in the frame's unit, computed ones included. The case
+  records them, and is their one source ([`geometry.md`](geometry.md) § 2).
+- **The conversion.** It reads the groups the conversion keeps, with its
+  converter's `keeps_shared`, as its `handed` document, which its check
+  holds the report to ([`mesh.md`](mesh.md) § 3.1;
+  [`geometry.md`](geometry.md) § 5.1; [`workflow.md`](workflow.md) § 2.3).
+- **The solve.** It reads what prep's plan holds for the case:
+  - the `on_groups` document, derived from the writer input, which the
+    groups check reads ([`geometry.md`](geometry.md) § 5.1 says what it
+    holds);
+  - the writer input ([`workflow.md`](workflow.md) § 4), with the
+    `parameters` derived from it, which the check reads;
+  - every file of the input as femkit rendered it from its engine's form;
+  - the form's command, and the files it says the solve writes.
+
+  The input is one for each set of the case's loop, or one holding every
+  set, as the engine's route runs the loop
+  ([`translation.md`](translation.md) § 7.2). Each field's data the case
+  cites is copied into the folder as an input, as what the person brings
+  is: the person's netCDF file from `data/`, or the study's kept values,
+  `computed/<study>/definitions.nc` (not built yet, plan § 4, T, slice 4).
+- **A translate stage.** It reads the part's files it brings,
+  `translator.toml` and `translate.py`. Its function is called at each set
+  of the case's loop ([`workflow.md`](workflow.md) § 2.4).
+- **An observe stage.** It reads the part's files it brings,
+  `observables.toml` and `observe.py`. Each function is called at each set
+  of the case's loop ([`models.md`](models.md) §§ 5.2, 10.1).
+- **A translate stage and an observe stage alike** read the values their
+  script reads, as their values document (below), and the case's loop.
+  They read each zip module of the project's that their script imports, and
+  each module of femkit's that it imports, named in the request's
+  `imports` ([`translation.md`](translation.md) § 9).
+- **A validate stage.** It reads its `validated` document and its tool's
+  declaration ([`validation.md`](validation.md) § 3; not built yet, plan
+  § 4, H).
+
+**The values document.** A stage whose kind runs the person's script is
+handed its values document, `values.json`, which
+[`workflow.md`](workflow.md) § 4 derives from its record
+([`translation.md`](translation.md) § 9).
+
+#### What it writes
+
+Folder writing writes the stage's request (§ 2), its input documents and
+`stage.json`. Among the request's fields, it writes these:
+
+- the command and the check from the tool's declaration, a form's command
+  among them, and Elmer's cut (§ 4, block 11), each rendered by the one
+  closed list of what a command may name ([`workflow.md`](workflow.md)
+  § 2.1);
+- the `programs` they name, and the `imports` of the person's script it
+  brings (*Programs*, below);
+- `one_process`, where the run layer's table says so (§ 1.3);
+- the inputs and the outputs;
+- a file taken for each input from an earlier stage, handed by its role
+  where the kind is `by_role`;
+- the stage's counts (§ 2).
+
+The solve's input is written byte for byte as prep's plan holds it: the
+text the preview showed, in which the check found every line
+([`translation.md`](translation.md) § 7.7).
+
+No stage folder holds anything of another stage's run. So every stage is
+written by one prep, whether or not the stages it takes from have run
+([ADR 0027](../decisions/0027-the-translation.md) decision 5).
+
+#### One catalogue
+
+Every file of a stage folder, a job folder and a run is declared once, in
+`femkit/data/jobs/files.toml`. Its entry gives the file's name, its writer,
+its readers, and whether a run takes a copy of it.
+
+- **Read once.** The catalogue is the file `jobs/layout.py` reads through
+  the per-invocation cache. Every name the code reads is declared there.
+  The stage programs' documents name each record a run holds in a file of
+  its own. The catalogue is refused as it loads where:
+  - such a record is held by no file, or by two;
+  - a file names as its record one that is no such record.
+- **What the jobs domain says beside those files.** It also holds each
+  reason the run script stops with (§ 4), and the lines a job ends with
+  (§ 1.2). What a stage a job holds says of that job is said once, in the
+  stage table's row `in_job` (§ 5.5).
+- **What a run copies.** Each file's row says whether a run takes a copy of
+  it as it opens (`copied`), and `jobs/folders.copies` reads it there.
+- **Rendered once.** `schema docs` renders each file's row, its writer, its
+  readers and whether a run takes a copy of it, into
+  [`../formats/jobs.md`](../formats/jobs.md). No contract draws a folder's
+  files again.
+
+#### Programs — `programs.toml`
+
+A request names femkit's own programs, `programs`, by their path from
+`femkit/`. Apart from them, it names the modules of femkit's that the
+person's script its stage brings imports, `imports`, the same way
+([`translation.md`](translation.md) § 9). A program may be any of these:
+
+- a stage program;
+- the person's runner;
+- the generic check of declared outputs;
+- an engine's conversion;
+- an engine's solve entry, which runs femkit's main loop for an engine
+  whose input is a program;
+- the engine's reader of a solve's log or messages;
+- a validation's tool's program (not built yet, plan § 4, H).
+
+Each is an entry of femkit's one table of its programs,
+`femkit/data/programs.toml` ([`envs.md`](envs.md) § 5.2). Where each runs
+is § 1.3's.
+
+- **Keyed by its path only.** A program a stage runs is keyed by its path
+  from `femkit/`, such as `"programs/stages/check_mesh.py"`, its one name,
+  and so is every module that travels, `"core/process.py"` among them. An
+  entry for a program an operation starts inside an environment is keyed
+  by a name, and states its `module` or its `command`. Each entry is
+  checked when it loads.
+- **One name in a run and at home.** Each module that travels is imported
+  by its full name, as [`framework.md`](framework.md) § 1 says. So no
+  module of femkit's shadows one its environment provides: Gmsh's
+  meshing program may import `gmsh` whatever its own file is named. The
+  person's own files that a stage brings keep their names, `observe.py`
+  and `translate.py`, and femkit's runners of them are named apart:
+  `observing.py` and `translating.py`.
+- **The modules every such program has are declared once there**, each
+  marked `beside` ([`framework.md`](framework.md) § 1 names them).
+- **Every other module travels by its own word.** An entry names in
+  `modules` only the modules its own file imports, beyond those beside.
+  Each of them is an entry too. One function follows the chain from each
+  program, `definitions/programs.reached`, which loading, prep and
+  `project stubs` read
+  ([ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)
+  decision 12). A chain that names a path `programs.toml` does not hold is
+  refused when it loads.
+- **A time limit for the person's Python.** For a program that runs the
+  person's Python, its entry states `timeout`, the time limit of each call
+  into it, its one home. The geometry's runner,
+  `programs/runners/drawing.py`, which binds `project.definitions` and runs
+  a component's script whole ([`geometry.md`](geometry.md) § 2), states
+  none: the job's wall bounds a geometry.
+- **What every run carries is marked by what it does.** The opener, the
+  reader of "finished", the run of sets and the monitor each state their
+  `role` in their entry, one of that closed list. Every run carries them,
+  no stage names them, and the run script names each by its role, never
+  by its path.
+
+#### The one zip
+
+femkit's programs travel as **one zip** in each stage folder, built by one
+builder from `programs.toml` and the stage's request. It holds these:
+
+- the programs the request names;
+- the modules its `imports` names;
+- the programs every run carries;
+- the modules marked `beside`, which every program has (above);
+- every module their chains reach.
+
+So no program and no script of the person's meets a missing import in a run
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 6). Prep writes the zip into the stage folder, and each run takes
+its copy (§ 4.1). The run asks once whether it loads (§ 4, block 8).
+
+**How a run starts a program.** Every program of femkit's starts in a run by
+one command form, `{python} {zip} <entry> [arguments]`. `{zip}` is the
+run's copy of the zip, a name of the one closed list of what a command may
+name ([`workflow.md`](workflow.md) § 2.1), and `<entry>` is the program's
+key.
+
+- The zip holds each module at its path under `femkit/`, with the
+  `__init__.py` of each package on its way, which the builder adds from the
+  paths alone, and a small standard-library `__main__.py`.
+- That `__main__.py` puts the zip's root alone on Python's path, and runs
+  the entry by its module's name.
+- Each package's `__init__.py` that travels holds its docstring alone.
+- A program `programs.toml` does not hold is refused, `no-such-program`.
+- Each program lies at its own path in the zip, so two programs of one
+  name, such as each engine's `parser.py`, never clash.
+
+**A run never reads femkit's checkout.** A checkout changed between prep and
+a run never reaches the run.
+
+#### One process
+
+A request may state `one_process = true`, where the run layer's table marks
+its stage's kind so (§ 1.3). Such a request states `ranks = 1`, and prep
+refuses another count. It runs with its own one process inside a job that
+holds more (§ 1.2).
 
 ### 1.2 Jobs — the geometry job and a case's job
 
 **A study's jobs are the boxes of its graph**
 ([ADR 0032](../decisions/0032-one-job-per-case.md) decisions 5–6;
-[`workflow.md`](workflow.md) § 3). The person, 2026-12-02: "one run diagram
-presents one job". Each is one job folder, written by prep:
+[`workflow.md`](workflow.md) § 3). Each is one job folder, written by prep:
 
 - **The geometry job**, `geometry`, holds the study's geometries. A
-  geometry is made once, for every case and every engine whose geometry
-  it is. No engine keys it.
+  geometry is made once, for every case and every engine whose geometry it
+  is. No engine keys it.
 - **A case's job** holds that case's stages after its geometry, in one
-  engine: its mesh and conversion stages, its solve running its loop, and
-  its read, translate and observe stages; and, where the study's
-  validation card is on, its validations' stages, each after the phase of
-  the stage it looks at ([`workflow.md`](workflow.md) § 2.1; not built
-  yet, plan § 4, H). It is named by the case's label
-  and the engine, `size-0.05m-elmer`, or by the engine alone, `elmer`,
-  where no axis makes cases ([`models.md`](models.md) § 5.3).
+  engine:
+  - its mesh and conversion stages;
+  - its solve, running its loop;
+  - its read, translate and observe stages;
+  - where the study's validation card is on, its validations' stages, each
+    after the phase of the stage it looks at ([`workflow.md`](workflow.md)
+    § 2.1; not built yet, plan § 4, H).
+
+  It is named by the case's label and the engine, `size-0.05m-elmer`, or by
+  the engine alone, `elmer`, where no axis makes cases
+  ([`models.md`](models.md) § 5.3).
 
 A job's `job.sh` runs its stages' run scripts in order, each after the
 stages in its job that it takes from (§ 4.2).
 
-- **Decided at prep** (the person, 2026-10-17: "all the decision is already
-  done at the prep"). Prep writes each job's request from the study's
-  tables, as it writes each stage's request (§ 3); its scheduler header is
-  not built yet (plan § 4, M4). A launch sends what prep wrote, and may restate only the wall
-  (§ 5). So a queued job never changes when the study is edited.
-- **Every prep writes each job again whole**, from the study as it stands,
-  and keeps its start and end records and its log. It leaves a job that is
-  queued or running as it is, and names it. It reads that by the one test
-  of a job going (§ 5.1), so a job started by hand is left as one started by
-  `job launch` is (§ 5.5). A job whose newest start has its end record has
-  ended, wherever it ran, and is written again.
-- **A job folder that holds no stage the study still makes is listed**, as
-  the stage folders no current case uses are ([`workflow.md`](workflow.md)
-  § 4; the person, 2026-12-09: "just have a list … the project can decide
-  … explicit"). femkit removes none.
-- **What a job asks is what its stages ask together.** This is the earlier
-  tool's rule for a sequence, and this is its one statement
-  ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 9). Each
-  stage asks the study's table that the run layer's table names for its
-  kind (§ 1.3). A job asks:
-  - one queue, which every table its stages ask names;
-  - the largest ranks, threads, GPUs and memory that any of its stages asks;
-  - the sum of its stages' walls, since they run one after another.
+#### Decided at prep
 
-  A table's wall is what one stage of its kinds needs for one set of its
-  case's loop. `[solve]`'s wall covers one set's solve and its read
-  together: a read adds no wall of its own. A stage counts its wall once
-  for each set it runs. Every table
-  is stated, and nothing has resources by default (the person's earlier
-  rule: "explicit job config is the only way allowed";
-  [`framework.md`](framework.md) § 4). `[meshing]` and `[solve]` are
-  required, and `[observe]` where an observables part reads the study
-  ([`models.md`](models.md) § 5.1).
-- **Inside a job**, each stage runs with its own counts, which its request
-  states (§ 2). A stage of a kind that runs one process states one rank,
-  its table's cores (its `ranks × threads`) as its threads, and no GPU. A
-  solve states its table's counts. The job's request states the job's
-  queue, wall and memory, and the counts it holds. The job's fit names each
-  stage that asks less than the job holds: the rest of the job's cores and
-  GPUs are idle while it runs.
-- **One queue.** On a machine with a scheduler, tables that one job's
-  stages ask and that name different queues cannot share one header. Prep
-  refuses that job, `queue-differs`, naming the tables. A machine with no
-  scheduler writes no header and reads no queue. Not built yet (plan § 4,
-  M4).
-- **Stages do not chain across jobs.** This is the earlier tool's rule, and
-  the person's choice. The person launches each job once what it reads has
-  finished, when its stages' states offer it: the geometry job, then each
-  case's job. Nothing runs because another job finished. Within a job, a
-  stage runs behind the stage it takes from: a solve behind its
-  conversion, a read behind its solve, an observe stage behind the read or
-  translate stage it takes a form from. This is a dependency of data that
-  the person launched whole. The earlier tool chains nothing unless the
-  person names a sequence
-  ([ADR 0032](../decisions/0032-one-job-per-case.md), departures).
-- **A stage whose input did not finish is left out**, named on the job's
-  log, and the job goes on to the next stage. So a failed solve leaves out
-  the read and observe stages after it, each named, and one failed observe
-  stage never holds back another. Launching the job again continues it
-  (§ 5.3).
-- **The next step is written in.** Prep composes, in one function, both
-  ways to run each job, `femkit job launch <its folder>` and `bash job.sh`
-  in its folder, and the line each job ends with. The geometry job ends
-  with the launch of each job of the study's current cases in the run
-  folder that holds a stage taking from one of its stages, whatever engine
-  it was prepared for: every prepped engine's. It never offers a job of a
-  case the study no longer makes, which the same prep lists as unused, nor
-  a job whose stages take from another geometry stage, which an edit made
-  anew. A case's job ends with
+Prep writes each job's request from the study's tables, as it writes each
+stage's request (§ 3). Its scheduler header is not built yet (plan § 4,
+M4). A launch sends what prep wrote, and may restate only the wall (§ 5).
+So a queued job never changes when the study is edited
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 6).
+
+- **Every prep writes each job again whole**, from the study as it stands.
+  It keeps the job's start and end records and its log.
+- **A job that is queued or running is left as it is**, and prep names it.
+  Prep reads that by the one test of a job going (§ 5.1), so a job started
+  by hand is left as one started by `job launch` is (§ 5.5).
+- **A job whose newest start has its end record has ended**, wherever it
+  ran, and is written again.
+- **A job folder that holds no stage the study still makes is listed**, as
+  the stage folders no current case uses are
+  ([`workflow.md`](workflow.md) § 4). femkit removes none.
+
+#### What a job asks
+
+**What a job asks is what its stages ask together.** This is the rule's one
+statement ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 9).
+Each stage asks the study's table that the run layer's table names for its
+kind (§ 1.3). A job asks:
+
+- one queue, which every table its stages ask names;
+- the largest ranks, threads, GPUs and memory that any of its stages asks;
+- the sum of its stages' walls, since they run one after another.
+
+A table's wall is what one stage of its kinds needs for one set of its
+case's loop. `[solve]`'s wall covers one set's solve and its read together:
+a read adds no wall of its own. A stage counts its wall once for each set
+it runs.
+
+Every table is stated, and nothing has resources by default
+([ADR 0027](../decisions/0027-the-translation.md) decision 6;
+[`framework.md`](framework.md) § 4). `[meshing]` and `[solve]` are
+required, and `[observe]` where an observables part reads the study
+([`models.md`](models.md) § 5.1).
+
+#### Inside a job
+
+Each stage runs with its own counts, which its request states (§ 2):
+
+- a stage of a kind that runs one process states one rank, its table's
+  cores (its `ranks × threads`) as its threads, and no GPU;
+- a solve states its table's counts.
+
+The job's request states the job's queue, wall and memory, and the counts
+it holds. While a stage runs that asks less than the job holds, the rest of
+the job's cores and GPUs are idle. The job's fit naming each such stage is
+not built yet (plan § 4, J).
+
+#### One queue
+
+On a machine with a scheduler, tables that one job's stages ask and that
+name different queues cannot share one header. Prep refuses that job,
+`queue-differs`, naming the tables (not built yet, plan § 4, M4). A
+machine with no scheduler writes no header and reads no queue.
+
+#### Stages do not chain across jobs
+
+The person launches each job once what it reads has finished, when its
+stages' states offer it: the geometry job, then each case's job. Nothing
+runs because another job finished
+([ADR 0027](../decisions/0027-the-translation.md) decision 2).
+
+Within a job, a stage runs behind the stage it takes from:
+
+- a solve behind its conversion;
+- a read behind its solve;
+- an observe stage behind the read or translate stage it takes a form from.
+
+This is a dependency of data that the person launched whole
+([ADR 0032](../decisions/0032-one-job-per-case.md) decision 5).
+
+#### A stage whose input did not finish is left out
+
+A stage whose input did not finish is left out of its job's run, named on
+the job's log, and the job goes on to the next stage. So a failed solve
+leaves out the read and observe stages after it, each named, and one failed
+observe stage never holds back another. Launching the job again continues
+it (§ 5.3).
+
+#### The line a job ends with
+
+Prep composes, in one function, both ways to run each job,
+`femkit job launch <its folder>` and `bash job.sh` in its folder, and the
+line each job ends with.
+
+- **The geometry job** ends with the launch of each job of the study's
+  current cases in the run folder that holds a stage taking from one of its
+  stages, whatever engine it was prepared for: every prepped engine's. It
+  never offers a job of a case the study does not make, which the same prep
+  lists as unused. Nor does it offer a job whose stages take from another
+  geometry stage, which an edit made anew.
+- **A case's job** ends with
   `femkit result show STUDY --engine E --machine M`, the study's closing
-  step ([`workflow.md`](workflow.md) § 7). The words of these lines,
-  `[next]` and `[closing]`, are declared in the run layer's catalogue,
-  `femkit/data/jobs/files.toml`, beside `[stops]` (§ 1.1). Prep writes the
-  line into the job's request, and renders it into `job.sh`'s end
-  (§ 4.2). `job status`, `job list` and a launch waited on end with it
-  too. Prep's outcome prints both ways to run each job
-  ([`workflow.md`](workflow.md) § 7).
+  step ([`workflow.md`](workflow.md) § 7).
+
+The words of these lines, `[next]` and `[closing]`, are declared in the run
+layer's catalogue, `femkit/data/jobs/files.toml`, beside `[stops]` (§ 1.1).
+Prep writes the line into the job's request, and renders it into `job.sh`'s
+end (§ 4.2). `job status`, `job list` and a launch waited on end with it
+too. Prep's outcome prints both ways to run each job
+([`workflow.md`](workflow.md) § 7).
 
 ### 1.3 Where each tool runs — one table
 
 A **tool** is what does a stage's work ([`workflow.md`](workflow.md) § 2.1
-names each). **One table says where every tool
-runs**, `femkit/data/jobs/tools.toml`, and nothing else says it
+names each). **One table says where every tool runs**,
+`femkit/data/jobs/tools.toml`, and nothing else says it
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-decisions 2–3). Its value for a tool is a **family** of environments, by
-its name, or `engine`, a reserved name: the family of the engine the study
-is prepared for. A family is the environments one definition makes: its
-**plain** environment, named as its file, and its GPU environment, where
-the definition has a `[cuda]` part ([`envs.md`](envs.md) § 3.5). A
-definition without one is a family of one. Which environment of a family a stage runs
-in is its job's (below). Moving a tool is changing one name in this table.
-It changes no stage, no record and no stage ID.
+decisions 2–3).
 
-- **The geometry runs in `gmsh`.** It is shared by every engine and
-  belongs to none, so `engine` has no meaning for it. ADR 0016 refused an
-  engine running it for this reason: "a mesh depends on no engine".
-- Every other tool's place is its row in the table, with its reason
-  beside it: each mesher's, each converter's, each engine's, each stage
-  kind's, femkit's own programs', and each validation's tools', under
-  `[validations.<name>]`, each found by its validation's name and its own
-  ([`validation.md`](validation.md) § 2; not built yet, plan § 4, H). Of them, `model_prep`, where prep's
-  definitions program runs, takes no project packages
-  ([`models.md`](models.md) § 3).
-- A file type opened for viewing opens with its tool, in the plain
-  environment of the family the table names for that tool: Gmsh's files in
-  `gmsh` ([`workflow.md`](workflow.md) § 2.2). A view asks for no GPU.
+- **Its value for a tool is a family** of environments, by its name, or
+  `engine`, a reserved name: the family of the engine the study is
+  prepared for.
+- **A family is the environments one definition makes**: its **plain**
+  environment, named as its file, and its GPU environment, where the
+  definition has a `[cuda]` part. A definition without one is a family of
+  one ([`envs.md`](envs.md) § 3.5).
+- **Which environment of a family a stage runs in is its job's** (below).
+- **Moving a tool is changing one name in this table.** It changes no
+  stage, no record and no stage ID.
 
-**The table holds each stage kind's resources too**: the study's resource
-table that stages of the kind ask (`resources`, § 1.2), whether the kind
-runs one process (`one_process`, § 1.1), whether a stage of the kind
-adds its table's wall to its job's (`wall`, § 1.2), and whether it counts
-toward its job's end (`job_end`, §§ 4.2, 5, 5.5). Every kind counts but
-`validate`, since a validation's notices are information alone (the
-person, 2026-12-22: "does not stop the run"); it asks `[meshing]`, runs
-one process and adds its wall, so a validation never shortens the time the
-solve has ([`validation.md`](validation.md) § 4; not built yet, plan § 4,
-H). These say how a stage runs, so they lie beside each tool's family,
-never in the design layer's `stages.toml`.
+#### The geometry runs in `gmsh`
 
-**Contained, never merged**
+The geometry is shared by every engine and belongs to none, so `engine` has
+no meaning for it, and no engine runs it
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-decision 3). Each tool keeps its own environment. An engine's environment
-may also hold the other tools of its cases, so the table may name `engine`
-for any of them, and a case then runs in one environment
-([`envs.md`](envs.md)). Which tools an environment holds never changes
-where a tool runs, nor any stage.
+decision 2).
 
-**Each engine's family.** The table names each engine's family, `elmer`
-and `ngsolve`. So a new engine, or a new environment, is a declaration: its
-definition, with a `[cuda]` part where it has a GPU build
-([`envs.md`](envs.md) § 3.5), and its line in this table.
+#### Every other tool's place
 
-**One environment of each family, for the whole job** (the person,
-2026-12-20: "ngsolve and ngsolve with gpu are two env for the same engine -
-only one of them will be used throughout a case/run because they only
-differ in whether the user/run requires gpu support"; "the env should only
-be required to cover the max request (gpu or not) from the workflow/run").
+Every other tool's place is its row in the table, with its reason beside
+it:
+
+- each mesher's;
+- each converter's;
+- each engine's;
+- each stage kind's;
+- femkit's own programs';
+- each validation's tools', under `[validations.<name>]`, each found by its
+  validation's name and its own ([`validation.md`](validation.md) § 2; not
+  built yet, plan § 4, H).
+
+Of them, `model_prep`, where prep's definitions program runs, takes no
+project packages ([`models.md`](models.md) § 2).
+
+#### Where femkit's programs run
+
+No entry of `programs.toml` names an environment. A stage's program runs
+where its stage's tool runs, and an operation's program where this table
+says its tool runs. An environment's own checks and builds run in that
+environment, by what they are.
+
+#### A file opened for viewing
+
+A file type opened for viewing opens with its tool, in the plain
+environment of the family the table names for that tool: Gmsh's files in
+`gmsh` ([`workflow.md`](workflow.md) § 2.2). A view asks for no GPU.
+
+#### Each kind's resources
+
+The table holds each stage kind's resources too:
+
+- `resources`, the study's resource table that stages of the kind ask
+  (§ 1.2);
+- `one_process`, whether the kind runs one process (§ 1.1);
+- `wall`, whether a stage of the kind adds its table's wall to its job's
+  (§ 1.2);
+- `job_end`, whether a stage of the kind counts toward its job's end
+  (§§ 4.2, 5, 5.5; not built yet, plan § 4, H).
+
+These say how a stage runs, so they lie beside each tool's family, never in
+the design layer's `stages.toml`.
+
+Every kind counts toward its job's end but `validate`, since a
+validation's notices are information alone
+([ADR 0038](../decisions/0038-validation-is-information-you-ask-for.md)
+decision 3). The validate kind asks `[meshing]`, runs one process and adds
+its wall, so a validation never shortens the time the solve has
+([`validation.md`](validation.md) § 4; not built yet, plan § 4, H). So
+every kind built counts toward its job's end.
+
+#### Contained, never merged
+
+Each tool keeps its own environment
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 3). An engine's environment may also hold the other tools of its
+cases, so the table may name `engine` for any of them, and a case then runs
+in one environment ([`envs.md`](envs.md)). Which tools an environment holds
+never changes where a tool runs, nor any stage.
+
+#### Each engine's family
+
+The table names each engine's family, `elmer` and `ngsolve`. So a new
+engine, or a new environment, is a declaration: its definition, with a
+`[cuda]` part where it has a GPU build ([`envs.md`](envs.md) § 3.5), and its
+line in this table.
+
+#### One environment of each family, for the whole job
+
 Every stage of a job that the table places in one family runs in the same
-environment of it:
+environment of it
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 6):
 
-- its GPU environment, where any of those stages asks for GPUs: § 1.2
-  gives it `gpus` above 0, as its request states it, a stage that prep
-  holds back counted as well;
+- its GPU environment, where any of those stages, a stage prep holds back
+  among them, asks for GPUs: its request states `gpus` above 0 (§ 1.2);
 - its plain environment otherwise.
 
 The GPU environment holds every tool the plain one holds
-([`envs.md`](envs.md) § 3.5), for the family's CPU work too. This departs
-from the earlier tool, which chooses an environment for each stage by its
-own GPU request: a group of its stages must share one, and a sequence lets
-each stage enter its own, so one of its jobs may enter both.
+([`envs.md`](envs.md) § 3.5), for the family's CPU work too. Four cases
+show the rule:
 
 - In a case's job whose `[solve.resources]` asks for GPUs, NGSolve's solve
-  asks for them. So Netgen's meshing, `readgmsh` and the solve all run in
-  `ngsolve-cuda`, and the read, translate and observe stages run in
-  `toolbox`, as in any job. Of NGSolve's family, that machine needs
-  `ngsolve-cuda` alone.
+  asks for them. So Netgen's meshing, or `readgmsh` on the route from a
+  component's own mesh, and the solve run in `ngsolve-cuda`. The read,
+  translate and observe stages run in `toolbox`, as in any job. Of
+  NGSolve's family, that machine needs `ngsolve-cuda` alone.
 - A stage of a kind that runs one process asks for no GPU (§ 1.2). So the
   geometry job, and each family of a case's job other than its engine's,
   runs in its plain environment.
@@ -504,21 +712,31 @@ each stage enter its own, so one of its jobs may enter both.
   it.
 - A stage that asks for GPUs, whose tool's family has no GPU environment,
   is refused at prep, `no-such-environment`, naming the family (§ 3).
-- **One function chooses**, folder writing's (§ 1.1). Every reader of
-  where a stage runs takes its answer, and none chooses again: the request
-  it writes (§ 2), prep's warnings (§ 3, step 4), and every view of a run
-  folder, `study flow`, `case show` and the page's Runs. A view reads it
-  where § 1's one gatherer reads every fact of a stage: from its folder once
-  prep wrote it, which a finished stage keeps (below); for a stage prep has
-  not written yet, from where it is placed.
 
-Prep reads the table when it places a stage on the machine — the stage,
-the environment its job uses of its tool's family, and its folder, the run
-layer's own object (`jobs.writing.Placed`, [`framework.md`](framework.md)
-§ 7.1) — and writes its request, which names the environment by its name
-(§ 2). No stage, and no stage's record, holds it
-([`workflow.md`](workflow.md) § 4). A finished stage keeps the environment
-its request names: prep uses it as it is (§ 3).
+#### One function chooses
+
+One function chooses the environment a stage runs in: folder writing's
+(§ 1.1). Every reader of where a stage runs takes its answer, and none
+chooses again:
+
+- the request it writes (§ 2);
+- prep's warnings (§ 3, step 4);
+- every view of a run folder: `study flow`, `case show` and the page's
+  Runs.
+
+A view reads it where § 1's one gatherer reads every fact of a stage: from
+its folder once prep wrote it, which a finished stage keeps (below); for a
+stage prep has not written yet, from where it is placed.
+
+#### Where prep reads the table
+
+Prep reads the table when it places a stage on the machine. The stage
+placed is the stage, the environment its job uses of its tool's family, and
+its folder: the run layer's own object (`jobs.writing.Placed`,
+[`framework.md`](framework.md) § 7.1). Prep then writes the stage's
+request, which names the environment by its name (§ 2). No stage, and no
+stage's record, holds it ([`workflow.md`](workflow.md) § 4). A finished
+stage keeps the environment its request names: prep uses it as it is (§ 3).
 
 ## 2. The request — a stage's `job.toml`
 
@@ -820,7 +1038,7 @@ by `jobs.folders.write`, or, into a folder there already, by
    its kind's, not built yet: plan § 4, M4). Each uses the request, the copy's facts and its `settings`
    (§ 9).
 7. **Commit.** Take the record's copy, on a prep that takes it (step 2).
-   Copy femkit's zip into each stage folder (§ 1.1). Write the scripts.
+   Write each stage folder's zip (§ 1.1). Write the scripts.
    Then write `prepared.json`, last. It holds:
    - the machine's name;
    - `request`, the SHA-256 of the request as prepared;

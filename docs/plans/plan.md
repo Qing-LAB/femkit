@@ -364,7 +364,12 @@ has not given yet; such an item is built only after it.
         hold no stage the study still makes, listed, and femkit removing
         none (`workflow.md` § 4);
       - another engine's run ending between a plan and its apply making no
-        apply stale (`workflow.md` § 7).
+        apply stale (`workflow.md` § 7);
+    - the run layer's own decisions:
+      - a run folder found, on the machine it was prepared for, by that
+        machine's identity, whatever its record is named there, so a study
+        prepared for a cluster and copied there is that cluster's run
+        folder, and no second one is made (`jobs.md` § 1).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -1071,6 +1076,10 @@ and the build goes by it, each module's tests first.
   machine, the scripts included, and the copy only where it keeps none; so
   a probe since a folder's first prep changes the scripts a later prep
   writes.
+- **The job's fit naming each stage that asks less than the job holds**,
+  whose share of the job's cores and GPUs sits idle while it runs
+  (`jobs.md` § 1.2): prep's fit holds the job's request to the machine's
+  record alone, and names no stage.
 - **Left by the jobs layer**: the monitor inside a scheduler's job,
   tested; `Resources.wall`'s help and the templates' comment saying what
   `jobs.md` says of a wall; the GPU query of the probe, the run script and
