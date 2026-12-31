@@ -129,7 +129,7 @@ commands of § 8.
   `--machine`, read from its path (above), and the stage's engine, read from
   its `stage.json`. A stage keyed by no engine, a geometry, carries the
   engine the command was asked, where it was asked one
-  ([`workflow.md`](workflow.md) § 7).
+  ([`models.md`](models.md) § 11.1).
 
 Every file of a stage folder, as femkit writes it today, with its writer, its
 readers and whether a run takes a copy of it, is rendered from the
@@ -334,7 +334,7 @@ presents one job". Each is one job folder, written by prep:
   the stage it looks at ([`workflow.md`](workflow.md) § 2.1; not built
   yet, plan § 4, H). It is named by the case's label
   and the engine, `size-0.05m-elmer`, or by the engine alone, `elmer`,
-  where no axis makes cases ([`workflow.md`](workflow.md) § 7).
+  where no axis makes cases ([`models.md`](models.md) § 5.3).
 
 A job's `job.sh` runs its stages' run scripts in order, each after the
 stages in its job that it takes from (§ 4.2).

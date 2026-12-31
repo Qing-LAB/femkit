@@ -355,7 +355,13 @@ has not given yet; such an item is built only after it.
         declares it (`models.md` § 11.1);
     - the translation's own decision: a parser's reading of its run is one
       pass, `progress`, which its status ends and the monitor runs, so the
-      monitor has no reader of its own (`translation.md` § 13.3).
+      monitor has no reader of its own (`translation.md` § 13.3);
+    - the workflow's own decisions:
+      - the stage folders no current case uses, and the job folders that
+        hold no stage the study still makes, listed, and femkit removing
+        none (`workflow.md` § 4);
+      - another engine's run ending between a plan and its apply making no
+        apply stale (`workflow.md` § 7).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -381,7 +387,11 @@ has not given yet; such an item is built only after it.
       the promised groups its recipe document hands it, never the
       geometry's `groups.json`;
     - the description of `by_role` in `definitions/stages.py`, which names
-      the read and the observe kinds, where the translate kind is so too.
+      the read and the observe kinds, where the translate kind is so too;
+    - the note of `mesh_route` in `definitions/engines.py`, which calls it
+      the one reader of a route, where `composed`, the graph and `study
+      prep` read its solve table, and the load checks `routed`, `keeps` and
+      `_tools_routed` its mesh routes, themselves.
     M.
 
 **The translation, the rest (T)**
@@ -486,6 +496,8 @@ has not given yet; such an item is built only after it.
     - A stage's node carries its program, its check, its log and the
       monitor's readings, and selecting a stage marks the other stages of
       its job (`web.md` §§ 2.1, 2.4).
+    - A part selected chooses, in Runs, the first job holding a stage made
+      from it (`web.md` § 2.4).
     - Adding an engine changes no page file and needs no rebuild: each file
       type's short name lies with the file type in `artifacts.toml`, its
       colour by its category (`web.md` § 8.1), served as the page runs;
@@ -739,7 +751,14 @@ reaches read against its code by the review with nothing left differing.
     dataset and its source, in every run's log and in every result
     (`materials.md` § 4; ADR 0014 decision 3);
   - the load check of `stages.toml` refusing a solve source on a kind that
-    no solve comes before (`workflow.md` § 2.1).
+    no solve comes before (`workflow.md` § 2.1);
+  - a save's impact naming the stages it makes impossible, `made-impossible`
+    (`workflow.md` § 10): its comparison looks for the refusal of an engine
+    with no route among `project check`'s findings, where no check makes
+    it;
+  - the `unreadable` warning of a stage folder whose `stage.json` does not
+    read offering `job status` of its folder as its next step
+    (`workflow.md` § 7).
 - **The geometry and mesh folders, left**: each stage program's argument
   order held to the roles its stage kind, mesher or converter declares,
   which it unpacks by position today; `mesh/view`, each mesh's copy

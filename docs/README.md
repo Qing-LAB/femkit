@@ -349,10 +349,12 @@ Moving or merging a document is a review, not a file move:
   of its rules.
 - [`contracts/workflow.md`](contracts/workflow.md) — the design layer: the
   flowchart's phases; the stage kinds, declared as data, composed into a
-  case's stages by the chosen engine's route; each stage's record; a
-  study's graph and where each axis is fed, a sweep that keeps the mesh a
-  loop in its solve; `study prep`, writing every stage at once, `study
-  flow`, `case list`, `case show`, a change's impact and `project save`.
+  case's stages by the chosen engine's route; the typed artifacts, the
+  meshers and converters as the route's tools, the read and the output
+  translators; a study's graph and where each axis enters it; each stage's
+  record and its ID; what holds a stage back; `study prep`, writing every
+  stage at once, `study flow`, `case list`, `case show`, `project save`
+  and a change's impact.
 - [`contracts/translation.md`](contracts/translation.md) — how the person's
   engine-neutral files become one engine's instructions, and how each
   engine's run and results are read back: the keys, each engine's map and

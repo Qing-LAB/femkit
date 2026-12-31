@@ -560,8 +560,7 @@ check`'s, each on the diagram where it lands:
 - the cases a study no longer makes, and the new ones;
 - the stages made anew, each saying why — `the recipe.json femkit writes for
   it changed`, say, or `your file geometry.py changed` — and that its finished
-  run is no longer used; those it makes impossible, and those no longer
-  needed;
+  run is no longer used; and the stages no longer needed;
 - a job still running a stage the change makes anew: it runs on with what it
   was given, and `job cancel` stops it;
 - the computed definitions that will be computed again.

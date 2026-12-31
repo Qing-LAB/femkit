@@ -151,7 +151,7 @@ a pipeline, in a run folder, with its contract checked before and after
 | node | The selected part's text, as its file holds it, a component's geometry script included. The text stands in a plain text editor, beside the help of every key it may hold, and its findings ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)) | `project save`, with the file's digest when opened |
 | review | `study prep`'s preview: every value, case, stage and job's fit. For a solve stage, it also shows its input line by line, each line's origin above it ([`models.md`](models.md) § 9.6). Each line's outcome and the solve's command are not built yet (plan § 4, T, slice 5), nor each customization with its hash (plan § 4, M8) | apply with the digest |
 | progress | an operation's steps as they run, and the running step's log's last lines | `GET /api/events/…`, `GET /api/tail/…` |
-| workflow | Runs: one job of a study's workflow for the engine chosen. The job is the one case choice, in the header. It is a case's stages, or the study's geometries, as that engine's route composes them, drawn without a machine. Over them lie the run facts of the machine chosen: each stage's state, its stage folder and its runs. It shows their typed wires, each axis value on the card it is fed to, the loop on its solve's card, and each solve's map line by line (§ 2.2). A stage of another job that it reads is drawn once, at the input it feeds. Two jobs are never in one drawing ([`workflow.md`](workflow.md) §§ 3, 9; § 7.6) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
+| workflow | Runs: one job of a study's workflow for the engine chosen. The job is the one case choice, in the header. It is a case's stages, or the study's geometries, as that engine's route composes them, drawn without a machine. Over them lie the run facts of the machine chosen: each stage's state, its stage folder and its runs. It shows their typed wires, each axis value on the card it is fed to, the loop on its solve's card, and each solve's map line by line (§ 2.2). A stage of another job that it reads is drawn once, at the input it feeds. Two jobs are never in one drawing ([`workflow.md`](workflow.md) § 3; § 7.6) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
 | stage | The selected stage's kind and its contract: its inputs, its outputs and their types, its program and its check. Its run part shows the line that opens its stage folder (§ 7.6), its files with the lines that open them, its run's log and the monitor's readings. For a solve held back by a row its engine's map marks `unsupported`, it shows that row and the customizations that resolve it (plan § 4, T). Opening the stage opens the parts it is made from, as text. Its program, its check, its log and the monitor's readings are not built yet: a stage's node carries none of them (plan § 4, item 21) | `study flow`, `job status` |
 | results | The result tables, and where each field file is, for ParaView | the result operations |
 | documents | The repository's documents, in a tab of their own (§ 2.3) | `GET /api/docs…` |
@@ -449,7 +449,7 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
   (`size.readable` over the smallest type, tokens). Past that minimum, the
   graph opens at that zoom on its content's top-left, and the person pans.
   On a narrow screen the column becomes drawers.
-- **Runs** is the study's workflow graph ([`workflow.md`](workflow.md) § 9)
+- **Runs** is the study's workflow graph ([`workflow.md`](workflow.md) § 3)
   in the engine chosen in its header, beside the study (the person,
   2026-11-29). The engine is the context `engine` (§ 8.1). Its choices are
   the engines that can solve the study chosen, as the study's own row of
@@ -638,7 +638,7 @@ flowchart LR
     end
     PD <-->|"a stage's record"| RW
     SV -->|"open the parts it is made from"| PI
-    IM -->|"stages made anew,<br/>impossible, orphaned"| RW
+    IM -->|"stages made anew<br/>or no longer needed"| RW
 ```
 
 - **The flowchart is the person's parts, and the workflow is what one
@@ -654,8 +654,9 @@ flowchart LR
   - a study marks all of its own.
 
   Selecting a stage marks its parts in the flowchart, and the other stages
-  of its job. The marking of its job's stages is not built yet (plan § 4,
-  item 21).
+  of its job. A part selected chooses, in Runs, the first job holding a
+  stage made from it. Both the marking of a stage's job and that choice
+  are not built yet (plan § 4, item 21).
 - **Opening a stage** opens the parts it is made from in the inspector, as
   text. A stage has no text of its own.
 - **Prepare** runs `study prep` for the study in view. Its machine is the
@@ -2030,7 +2031,7 @@ The page writes a file the person wrote only through the text editor's
 save, exactly as typed ([`projects.md`](projects.md) § 7). The save's plan
 is the change's impact, shown before it writes
 ([`workflow.md`](workflow.md) § 10): what it breaks, which promise it
-breaks, what it makes impossible, and which stages are made anew.
+breaks, and which stages are made anew.
 Otherwise the page writes only what an operation produces, such as cases,
 runs and results, each shown as its plan first.
 

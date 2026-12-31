@@ -290,7 +290,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   | `cli` | how the command line spells the field: `argument`, `words`, or an option's own spelling, such as `--from`, where the field's name cannot be the word ([`api.md`](api.md) § 4.1). A setting's own spelling is the one its `config init` option takes, such as `--activation` ([`config.md`](config.md) § 3.1) |
   | `roles` | what a job's resource is to the jobs domain: shared with a job's stages, read only with a scheduler, or the queue ([`jobs.md`](jobs.md) § 2) |
   | `empty` | a list setting's flag that states the list empty, and what the flag says, such as `no_preamble`. `config init`'s and `config set`'s requests and their steps read it ([`config.md`](config.md) § 3.2) |
-  | `path` | a field that names a folder or a file. A next step for another machine gives it by its path from the project's folder ([`workflow.md`](workflow.md) § 7) |
+  | `path` | a field that names a folder or a file. A next step for another machine gives it by its path from the project's folder ([`web.md`](web.md) § 7.2) |
   | `placeholders` | the names a templated field accepts (§ 2.1) |
   | `ref` | the type of object the field refers to by name. The cross-reference check and the project graph both read it ([`models.md`](models.md) § 11.2). `as_reference` makes such a field |
   | `quantity` | a value written as a quantity (§ 11). `as_quantity` makes such a field. `QUANTITIES` is the one table of the kinds: what each reads, its fixed dimension and its sentence. The loaders, the cases, the forms' units and the format pages read that table |
