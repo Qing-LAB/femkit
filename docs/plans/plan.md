@@ -291,6 +291,11 @@ has not given yet; such an item is built only after it.
       its environment (`test_ngsolve_solve.py`'s NGSolve read,
       `test_person.py`'s observe and translate runners), where
       `test_elmer.py` takes it from the run layer's table.
+    - From `jobs.md` § 4's rewrite, names with no user in the run layer:
+      - the catalogue's stop `dry-run-elsewhere`, which no script says;
+      - the run script's block 9 exporting a wall its stage's request
+        states (`jobs/script.py`, `variables`), where a stage's request
+        states its counts alone (`jobs.md` § 2).
     S.
 
 **The documents and the notes in code, held to their rules**
@@ -375,7 +380,15 @@ has not given yet; such an item is built only after it.
         is launched with `--cold` (`jobs.md` § 3);
       - every command given its environment's own `python` by `{python}`,
         never a `python` found on `PATH`, where a site's `python` can stay
-        first after an activation (`jobs.md` § 2).
+        first after an activation (`jobs.md` § 2);
+      - a `PIPE` from a run's tee handled, never ignored from the run's
+        start, so the command inherits no ignored signal (`jobs.md` § 4,
+        block 4);
+      - every run told its job's wall in seconds, `FEMKIT_WALL_S`, counted
+        from `FEMKIT_JOB_STARTED` (`jobs.md` § 4, block 9);
+      - where a solve is, and the wall's warning, read by every reader from
+        the monitor's record, `progress.json`, never by a reader of the
+        run's log of its own (`jobs.md` § 4.3).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -1302,6 +1315,8 @@ split where its queues differ.
 
 - Prep showing, with the scheduler's targets, an environment built for
   another platform than a partition's nodes (`jobs.md` § 3, step 4).
+- A run's start record naming where the scheduler writes the job's error
+  file, as ADR 0037 decision 6 holds (`jobs.md` § 4, block 3).
 - A proof is per machine (`models.md` § 6.3): another machine's proofs are
   those its record carries, beside its environments' fingerprints.
 - Each engine told its wall through its own channel, with a slack, as the

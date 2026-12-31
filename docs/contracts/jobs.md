@@ -1336,404 +1336,863 @@ that job (§ 5.5).
 ## 4. The run script
 
 The run script, `run.sh`, is one stage's script. Prep writes it in the
-stage folder (§ 3, step 6). `job.sh` starts it there (§ 4.2).
+stage folder (§ 3, step 6), and `job.sh` starts it there (§ 4.2).
 
-- It takes no count as an argument. The request is the one source of the
-  counts, which prep writes into the script.
-- It reads only four things: what the scheduler granted, passed on by its
-  job; its stage folder's prepared files; through the opener's links, the
-  files its stage takes; and, through the opener, its environment's
-  manifest, which names the install it entered (block 8).
-- **It opens its own run.** It makes `run-N`, the next free number, and
-  changes into it, before anything else is written. Everything else that
-  arranges files is the opener's, in Python (§ 4.1).
+#### What it reads
 
-Before it enters its environment, it starts clean, as every process femkit
-starts for an environment does ([`envs.md`](envs.md) § 5). It is started
-in its job's shell, which the scheduler, `job launch` or the person
-started. Of that shell's variables it keeps only those the
-declared start passes, with the job variables its scheduler kind declares,
-and none that the start removes. `PATH` is the system's. The shell's
-functions stay, a batch job's `module` among them. Then the machine's
-preamble runs as the record states it, and the activation enters the
-environment. After the activation nothing is filtered.
+- **It takes no count as an argument.** The request is the one source of
+  the counts, which prep writes into the script.
+- **It reads only four things:**
+  - what its job tells it: the scheduler's grant, the job's wall, the
+    job's start and that start's number (§§ 4.2, 4.4);
+  - its stage folder's prepared files;
+  - through the opener's links, the files its stage takes (§ 4.1);
+  - through the opener, its environment's manifest, which names the
+    install it entered (block 8).
 
-What the script says when it stops is the catalogue's `[stops]`
-(`femkit/data/jobs/files.toml`, § 1.1).
+#### Its run, and the records the scripts write
 
-- `[stops]` holds every reason the script stops with, each by its name.
-  Among them are a wrong argument or folder, and an environment that is not
-  there.
-- Each reason's sentence is said there. No such sentence is written in code.
+It opens its own run. It makes `run-NNN`, the next free number, and
+changes into it, before anything else is written. Its start record and its
+log open before it enters its environment, so a failed activation is
+written in the run
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 6). Everything else that arranges files is the opener's, in
+Python (§ 4.1).
+
+§ 5.1 says what each record a script writes tells: a run's
+`started.json` and `ended.json`, and a job's start and end records. Each
+record's fields are its schema's, which `schema docs` renders into
+[`../formats/jobs.md`](../formats/jobs.md).
+
+#### What it says when it stops
+
+What the run script and `job.sh` say when they stop is the catalogue's
+`[stops]` (`femkit/data/jobs/files.toml`, § 1.1).
+
+- `[stops]` holds every reason a script stops with, each by its name.
+  Among them are a wrong argument or folder, and an environment that is
+  not there.
+- Each reason's sentence is said there. No such sentence is written in
+  code. `schema docs` renders each reason with its sentence into
+  [`../formats/jobs.md`](../formats/jobs.md).
 - The values a sentence names are filled in as the script is written, or
-  expanded as it runs. The values a sentence may name are those its reason
-  names.
+  expanded as it runs. A sentence may name only the values its reason
+  gives.
 - A script that would stop for a reason the catalogue lacks, or with a
   sentence naming a value its reason does not give, is not written:
   `DefinitionError` at the catalogue's key, `stops.<reason>`.
 
+#### Its blocks
+
 Its blocks, in order, form a closed list. Adding one is a change to this
-contract:
+contract.
 
-| # | block |
-|---|---|
-| 1 | Strict mode (`set -euo pipefail`). It runs in its stage folder, which is checked, and stops elsewhere. `-h` prints its usage. `--from RUN` is passed on to the opener (§ 4.1). **The one dry-run grammar** is `--dry-run`. A dry run makes no run: blocks 2 to 5 pass, writing nothing, and it asks for what the script would run, printed at the end of block 8. It exits 0. The earlier tool's dry run likewise passes its start's records and stops after its environment is entered ([ADR 0027](../decisions/0027-the-translation.md) decision 11). Any other argument is refused, exit 1 |
-| 2 | **Make the run.** It makes `run-N`, the next number no folder holds, by one make that fails where the folder is there already, and takes the next number then. So two starts never share one run: **a run is one start**. It changes into the run, the script's one change of folder |
-| 3 | Write `started.json` (§ 5.1), the run's first record. It is **the run's address**: the time; the host; the run script's process ID, its start time and the kernel's boot ID; the wall it was told, where it has one; with a job, the number of the job's start it runs in, `FEMKIT_JOB_START_NUMBER` (§ 4.2); with a scheduler, the job ID, the cluster and where the scheduler writes the job's error file. From the kind's job variables, it holds the ranks, cores per rank, cores on the node, GPUs and nodes granted. `FEMKIT_JOB_STARTED`, the job's start in epoch seconds, is the one `job.sh` set, or now where none was set |
-| 4 | **The run's log.** The script's standard output and error are teed into `run.log`, so a scheduler's output file holds them too. A `PIPE` from the tee is handled: its line is appended to `run.log` directly, and `PIPE` is ignored from then on. The lines a stop writes are appended to `run.log` directly too. Otherwise a stop that kills the tee would kill the script by a broken pipe (measured with the earlier tool). `PIPE` is handled, not ignored from the start. An ignored signal is inherited by every child, the command included, where a handled one is reset to its default (the earlier tool's rule). Not built yet (plan § 4, J): today `PIPE` is ignored from the start |
-| 5 | Traps. One EXIT trap runs however the script ends. When the script stopped on its own before writing `ended.json`, the trap writes it, with that status and its reason, *stopped before its end*. The script stops on its own when a block failed under `set -e`, or stopped with a reason, a failed activation or a failed opener among them. So a failure is always written in the run. The trap then stops the monitor, and waits up to 10 seconds for its closing lines. Within the same 10 seconds, it first waits for the monitor to have opened its log, so a run that ends at once still leaves a closing record. One handler serves every signal that stops a run: HUP, INT, QUIT, ALRM, TERM, XCPU, XFSZ, VTALRM, PROF. It logs the signal and exits 128 + its number, **without** `ended.json`. A forced stop is told by the scheduler, by the job found gone, or by the monitor's closing record (§ 5.2), never by a record the script writes. USR1 and USR2 are logged, and the run goes on |
-| 6 | With `gpus > 0`, add the GPU model the driver reports to `started.json` (no count). With no device visible, stop with that reason. What is visible is read from the scheduler's GPU grant, else `CUDA_VISIBLE_DEVICES`, else the driver's own list. **It applies to a dry run.** The model is printed rather than recorded. A dry run where no device is visible stops as a start would, saying why, exit 1 |
-| 7 | **Start clean.** Every exported variable that the declared start does not pass, or removes, is unset. Every exported shell function that the machine's scheduler kind does not declare is no longer exported. The shell keeps it, and a preamble's `module` may call it. `PATH` is the system's own ([`envs.md`](envs.md) § 5). These are the lines `envs/start.py` writes from `process.toml` and from the scheduler kind's `passes` and `functions`. Then **enter the environment**, with unset variables allowed (`set +u`; `-e` stays on), since a site's or a package's activation scripts read variables that may be unset. First comes the machine's `activation.preamble`, from the record's `settings`, verbatim. Before it runs, every absolute path that a bare `source X` or `. X` line of it names is checked to be readable. A missing one stops the run, naming it, so a preamble written for another machine fails here, not halfway. A relative path, or one built from a variable, is left as written. Next comes the machine's activation of the environment by its name with the manager, `femkit-<name>` ([`config.md`](config.md) § 3.1; [`envs.md`](envs.md) § 3.1), each form as [`envs.md`](envs.md) § 5.4 says: for a shell function, such as `conda activate`, the manager kind's own hook (`activate.hook`) is evaluated first, from the manager the record names, which a missing manager stops, naming it; for the activate script, `source activate`, its script is found on `PATH` once the preamble ran, or the run stops, saying that nothing put it there after the clean start. A failed activation stops the run, naming the environment, and is written in the run (block 5). Then `set -u` again |
-| 8 | **Verify the environment entered.** The variable that the manager kind's activation sets (`activate.active`, [`envs.md`](envs.md) § 3.8), `CONDA_PREFIX`, names an environment of the name entered: its last step is that name. The environment's own `python`, `$CONDA_PREFIX/bin/python`, is there, and is `{python}` from here on (§ 2). The command's program resolves inside the prefix. With `ranks > 1`, so does the launcher, the first word of its environment's launch line ([`envs.md`](envs.md) § 3.3). Otherwise the script stops with the reason. **Then it runs the opener** on `{python}` (§ 4.1), which is the run's one check that femkit's programs load here. Where the opener does not exit 0, the script stops with its reason. The opener also reads the install the run entered from the prefix's manifest, `<prefix>/.femkit/manifest.json` ([`envs.md`](envs.md) § 4.3): its install fingerprint, its lock's SHA-256, and the version its environment's command stated. It reads those three keys by name and nothing else of the manifest, so the envs domain's model of it may add fields freely: the opener, a program of a job, never imports that model, and a basic test holds the three names to it. It hands the three back, and the run script adds them to `started.json` as `install`, as it adds a GPU's model (block 6), so the record keeps its one writer. The run's log names the install it entered. A manifest missing or not read is recorded so, with why, and the run goes on. The run never stops on them, as the earlier tool's run enters its environment by name and checks only its `python` and its program. A dry run prints the install it would record, and records nothing. With `--dry-run`, the opener shows what it would copy and link, writing nothing, and the script prints what it would run, and exits 0. It prints the command as it would start it, through its environment's launch line where it would. It prints each count and its source, the environment it entered and its `python`, and the check. For an input femkit rendered, it prints each entry with the origin femkit wrote directly above it, and the parameters block, read by their markers ([`translation.md`](translation.md) § 7.6). Where the request states `before`, it prints the program run before the command, with each input of the folder its words name printed whole. A solve's groups check is such a program. Its `on_groups.json`, what it holds to the built geometry, is printed whole. What a dry run prints was found where it would run, after the preamble and the activation. A dry run stops where a start would stop, from block 6 on, saying why and writing nothing |
-| 9 | Export each of the environment's `thread_variables`, set to `threads`, and its `fixed_variables`, set to their values ([`envs.md`](envs.md) § 3.4). An engine's own settings are its environment's, which its activation and its definition give. Export the job's wall, in seconds, as `FEMKIT_WALL_S`, counted from `FEMKIT_JOB_STARTED`. The earlier tool tells a run its wall in the same way. Whether an engine can stop on it is not measured |
-| 10 | **Start the monitor** (§ 4.3) on `{python}`, at `nice 19`, in the background. It watches the run script's own PID, and is given the cores the run uses, `ranks × threads`, and, inside a scheduler's job, that it runs in one. It is given the records a set's word is read from (§ 5.6), the run's own `ended.json` and `checked.json` among them, which its closing `[STATUS]` reads. Where the request names a `parser` (§ 2), the monitor is given it, by its path in the run's zip, to read the run's progress, with the run's messages, the names of its records, `progress.json` and `reading.json`, and, for a loop, its sets and how the loop runs, and, for a run of sets, the run's index, `sets.json`, which says the sets taken over (§ 5.6). Its start, and any error loading it, are written to `run.log` |
-| 11 | **The cut.** Where the request states a cut, as Elmer's solve does, and `ranks > 1`, run the cut first, after the opener and before `before` and the command. Elmer's declaration names it, `[route.solve] cut` ([`definitions.md`](definitions.md) § 4): a command rendered by the one closed list of what a command may name, `{ranks}` and the mesh folder among them. Its output goes to the run's log. It writes its `partitioning.<N>/` into the run's own mesh folder, beside the linked files, never into the conversion's run (§ 4.1). A failed cut stops the run before the command, with its reason. Then, when the request states `before`, run it on `{python}`, its output to the run's log. Where it does not exit 0, keep its status and reason for block 13, and go to block 12 without the command (§ 2). Then run the command as a child, through its environment's launch line when `ranks > 1` ([`envs.md`](envs.md) § 3.3). Its output goes to the run's log, and its exit status is kept. Under a scheduler no binding or mapping options are added: the scheduler has placed the job. For a prepared case, the steps its request lists run before and after the command, each with its own log ([`models.md`](models.md) § 8.3; not built yet, plan § 4, M8) |
-| 12 | When the request states a `check`, run it, however the command exited. It runs on `{python}`, with the command's exit status in `FEMKIT_COMMAND_STATUS`, and its output goes to `check.log`. The check writes `checked.json`. When it passed, and never for a command that did not exit 0, it also writes `outputs.json` and makes the outputs read-only (§ 2). It writes in the shapes the stage programs' documents declare (`femkit/programs/documents.py`). After a failure, it reads what it can of why into `checked.json`'s reason: for a solve, what its engine left, by its engine's parser, Elmer's log or the run's messages ([ADR 0027](../decisions/0027-the-translation.md) decision 11; [`translation.md`](translation.md) § 13.3). A solve's check also writes the effective parameters into `check.log`: each parameter's default, what the input asked, and what the engine used. It reads them from what the engine wrote of its own reading of its input before its solve started, where it has one. Otherwise it reads them from what its log reports after ([`translation.md`](translation.md) § 14.1). The script records nothing of the check. It keeps the check's exit status, 0 when it held, for block 13 |
-| 13 | Write `ended.json`, the command's exit status. Then, with the environment still entered, the one reader of "finished" (§ 5.2) reads the run's records on `{python}`, and where the run finished it writes its answer, `finished.json`. These are the script's last acts. Exit with the command's status, or with 1 when it was 0 and the check did not pass. So whoever started the script reads from its exit whether the run finished |
+| # | block | what it does |
+|---|---|---|
+| 1 | Its arguments | It runs in strict mode, in its own stage folder, and reads its arguments. |
+| 2 | Make the run | It makes `run-NNN`, the next free number, and changes into it. |
+| 3 | `started.json` | It writes the run's first record, its address. |
+| 4 | The run's log | It tees its output and its errors into `run.log`. |
+| 5 | Traps | It sets the trap that writes a failure into the run, and the handler of every stop signal. |
+| 6 | The GPUs asked for | Where the request asks for GPUs, it records the driver's GPU model, and stops where no device is visible. |
+| 7 | Start clean, and enter the environment | It starts clean, then enters the environment by the machine's preamble and activation. |
+| 8 | Verify the environment, and open the run | It verifies the environment it entered, then runs the opener. |
+| 9 | Variables and the wall | It exports the environment's thread and fixed variables; the job's wall reaches it from `job.sh`. |
+| 10 | The monitor | It starts the monitor beside the run. |
+| 11 | The command | It runs the cut where one is stated, then `before`, then the command. |
+| 12 | The check | It runs the check, however the command ended. |
+| 13 | `ended.json`, and the end | It records how the command ended, asks whether the run finished, and exits. |
 
-The exit status alone never says a run did what was asked. Measured
-2026-11-25: ElmerSolver 26.2 exits 0 when a solver module it names fails to
-load, its log ending with the loader's errors. A run's `check`, and for a
+The diagram below shows the blocks in order, and where a stop leads.
+
+```mermaid
+flowchart TD
+  B1["1 · its arguments"] --> B2["2 · make run-NNN"]
+  B2 --> B3["3 · started.json"] --> B4["4 · the run's log"]
+  B4 --> B5["5 · traps"] --> B6["6 · the GPUs asked for"]
+  B6 --> B7["7 · start clean, enter the environment"]
+  B7 --> B8["8 · verify it, run the opener"]
+  B8 -->|"--dry-run"| D["say what it would run, exit 0"]
+  B8 --> B9["9 · variables and the wall"] --> B10["10 · the monitor"]
+  B10 --> B11["11 · the cut, before, the command"]
+  B11 --> B12["12 · the check"] --> B13["13 · ended.json, then finished.json"]
+  B13 --> X["exit: the status ended.json records,<br/>or 1 where the check did not pass"]
+  B1 -.->|"a wrong argument or folder"| R["said, exit 1, no run made"]
+  B6 & B7 & B8 -.->|"a reason to stop"| T["the exit trap writes ended.json:<br/>stopped before its end"]
+  S["a stop signal, once block 5 set its handler"] -.-> H["logged, exit 128 + its number,<br/>no ended.json"]
+```
+
+#### Block 1 · Its arguments
+
+The script runs in strict mode, `set -euo pipefail`. It runs in its stage
+folder, which it checks: started elsewhere, it says so, `elsewhere`, and
+exits 1. It takes these arguments, each once:
+
+- `-h` or `--help` prints its usage, and it exits 0;
+- `--from RUN` names a run to take from, which it passes on to the opener
+  (§ 4.1). A `RUN` that is no folder there stops it, `from-missing`;
+- `--cold` runs every set of a run of sets anew (§ 5.6);
+- `--dry-run` is **the one dry-run grammar**
+  ([ADR 0027](../decisions/0027-the-translation.md) decision 11).
+
+Any other argument, or one given twice, is refused with its usage, exit 1.
+These stops come before any run is made, so they are said on standard
+error alone.
+
+**A dry run** makes no run. Blocks 2 to 5 pass, writing nothing. At the
+end of block 8, it says what the script would run, and exits 0.
+
+#### Block 2 · Make the run
+
+It makes `run-NNN`, the next number no folder holds, by one make that fails
+where the folder is there already, and takes the next number then. So two
+starts never share one run: **a run is one start**. It changes into the
+run, the script's one change of folder. A dry run makes no run, and stays
+in its stage folder.
+
+#### Block 3 · `started.json`
+
+It writes `started.json`, the run's first record. It is **the run's
+address**, by which femkit asks once whether the run still goes (§ 5.1).
+Beside the address, it records what its job tells it:
+
+- the wall, `FEMKIT_WALL_S`, where it is told one (§ 4.2);
+- the number of the job's start it runs in, `FEMKIT_JOB_START_NUMBER`
+  (§ 4.2);
+- what the scheduler granted, in femkit's names, `FEMKIT_JOB_*` (§ 4.4),
+  and, where `FEMKIT_JOB_ID` is set, the cluster, its machine's identity
+  (§ 9.1).
+
+Recording, with a scheduler, where the scheduler writes the job's error
+file is not built yet (plan § 4, M4).
+
+It then sets `FEMKIT_JOB_STARTED`, the job's start in epoch seconds: the
+one `job.sh` set, or now where none was set. A dry run records nothing.
+
+#### Block 4 · The run's log
+
+The script's standard output and its errors are teed into `run.log`, so a
+scheduler's output file holds them too
+([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md),
+alternatives). A dry run opens no log.
+
+- **A `PIPE` from the tee is handled.** Its handler appends its line to
+  `run.log` directly, and ignores `PIPE` from then on. Otherwise a stop
+  that kills the tee would kill the script by a broken pipe.
+- **The lines a stop writes are appended to `run.log` directly too.**
+- **`PIPE` is handled, never ignored from the start.** An ignored signal
+  is inherited by every child, the command included, where a handled one
+  is reset to its default.
+
+That handler is not built yet (plan § 4, J): the script ignores `PIPE`
+from its start.
+
+#### Block 5 · Traps
+
+A dry run sets no trap. A start sets these:
+
+- **One exit trap**, which runs however the script ends.
+  - Where the script stopped on its own before writing `ended.json`, the
+    trap writes it, with that status and its reason, *stopped before its
+    end*. The script stops on its own where a block failed under
+    `set -e`, or where it stopped with a reason, a failed activation or a
+    failed opener among them. So a failure is always written in the run.
+  - It then stops the monitor, where block 10 started it, and waits up to
+    10 seconds for its closing lines. Within the same 10 seconds, it
+    first waits for the monitor to have opened its log, so a run that ends
+    at once still leaves a closing record (§ 4.3).
+- **One handler for every signal that stops a run**: HUP, INT, QUIT,
+  ALRM, TERM, XCPU, XFSZ, VTALRM and PROF. It logs the signal, and exits
+  128 + its number, **without** `ended.json`
+  ([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+  decision 6). A forced stop is told by the scheduler, by the job found
+  gone, or by the monitor's closing record (§ 5.2), never by a record the
+  script writes.
+- **USR1 and USR2** are logged, and the run goes on.
+
+#### Block 6 · The GPUs asked for
+
+With `gpus > 0`, it adds the GPU model the driver reports to
+`started.json`, with no count. What is visible is read from the
+scheduler's GPU grant, else `CUDA_VISIBLE_DEVICES`, else the driver's own
+list. With no device visible, it stops with that reason, `no-gpu`.
+
+**It applies to a dry run.** The model is printed rather than recorded. A
+dry run where no device is visible stops as a start would, saying why,
+exit 1.
+
+#### Block 7 · Start clean, and enter the environment
+
+**It starts clean**, as every process femkit starts for an environment
+does ([`envs.md`](envs.md) § 5.1). It is started in its job's shell, which
+the scheduler, `job launch` or the person started. It runs, as shell, the
+lines `envs/start.py` writes from `process.toml` and from the scheduler
+kind's `passes` and `functions`:
+
+- of that shell's variables, it keeps only those the declared start
+  passes, with the job variables its scheduler kind declares;
+- `PATH` is the system's own;
+- the shell's functions stay, a batch job's `module` among them, and only
+  those the scheduler kind declares stay exported.
+
+**Then it enters the environment**
+([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+decision 5). In order:
+
+1. **The checks before the preamble.**
+   - Every absolute path that a bare `source X` or `. X` line of the
+     preamble names is checked readable. A missing one stops the run,
+     naming it, `unreadable-source`. So a preamble written for another
+     machine fails here, not halfway. A relative path, or one built from a
+     variable, is left as written.
+   - For an activation by a shell function, such as `conda activate`, the
+     manager the record names must be there, or the run stops, naming it,
+     `no-manager`.
+2. **The machine's preamble**, `activation.preamble`, from the record's
+   `settings`, verbatim, with unset variables allowed, `set +u`, while
+   `-e` stays on. A site's or a package's activation scripts read
+   variables that may be unset.
+3. **The machine's activation** of the environment by its name with the
+   manager, `femkit-<name>` ([`config.md`](config.md) § 3.1;
+   [`envs.md`](envs.md) § 3.1), in each form as [`envs.md`](envs.md)
+   § 5.4 says:
+   - for a shell function, the manager kind's own hook, `activate.hook`,
+     is evaluated first;
+   - for the activate script, `source activate`, a script that nothing
+     put on `PATH` after the clean start stops the run, saying so,
+     `no-script`.
+4. **`set -u` again.**
+
+A failed activation stops the run, naming the environment,
+`no-environment`, and is written in the run (block 5). After the
+activation, nothing is filtered.
+
+#### Block 8 · Verify the environment, and open the run
+
+**It verifies the environment entered.** Where any of these fails, the
+script stops with its reason:
+
+- The variable the manager kind's activation sets (`activate.active`,
+  [`envs.md`](envs.md) § 3.8), `CONDA_PREFIX` for conda, names an
+  environment whose last step is the name entered: `wrong-environment`.
+- The environment's own `python`, `$CONDA_PREFIX/bin/python`, is there:
+  `no-python`. It is `{python}` from here on (§ 2).
+- The command's program resolves inside the prefix, and so does the
+  launcher where `ranks > 1`, the first word of its environment's launch
+  line ([`envs.md`](envs.md) § 3.3): `not-found` or `outside`.
+
+**Then it runs the opener** on `{python}`, from the stage folder's zip
+(§ 4.1). This is the run's one check that femkit's programs load here.
+Where the opener does not exit 0, the script stops with the opener's
+reason. From then on, `{zip}` is the run's own copy of the zip.
+
+**The install it entered.** The opener hands back the install the run
+entered, read from the prefix's manifest, `<prefix>/.femkit/manifest.json`
+([`envs.md`](envs.md) § 4.3):
+
+- its install fingerprint;
+- its lock's SHA-256;
+- the version its environment's command stated.
+
+It reads those three keys by name and nothing else of the manifest, so the
+envs domain's model of it may add fields freely. That reading is a named
+copy of the model's names ([`framework.md`](framework.md) § 5).
+
+- The run script adds the three to `started.json` as `install`, as it
+  adds a GPU's model (block 6), so the record keeps its one writer.
+- The run's log names the install it entered.
+- A manifest missing or not read is recorded so, with why, and the run
+  goes on.
+- The run never stops on the install: it is a fact of the run
+  ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)
+  decision 2).
+
+**The dry run.** With `--dry-run`, the opener says what it would copy and
+link, and the install it would record, and writes nothing. The script then
+says what it would run, and exits 0. It says:
+
+- what runs before the command, where the request states `before`, with
+  each input of the folder its words name, printed whole: each set's own,
+  for a run of sets. A solve's groups check is such a program, so its
+  `on_groups.json`, what it holds to the built geometry, is printed whole;
+- the command as it would start it, through its environment's launch line
+  where it would;
+- the check;
+- each count, and its source;
+- the wall it is told;
+- the environment it entered, its prefix and its `python`, with the
+  preamble's lines and the activation's;
+- each file it takes, and from which stage;
+- for each input femkit rendered, each entry with the origin femkit wrote
+  directly above it, and the parameters block, read by their markers
+  ([`translation.md`](translation.md) § 7.6).
+
+What a dry run says was found where it would run, after the preamble and
+the activation. A dry run stops where a start would stop, from block 6
+on, saying why and writing nothing.
+
+#### Block 9 · Variables and the wall
+
+- **The environment's variables.** It exports each of the environment's
+  `thread_variables`, set to `threads`, and its `fixed_variables`, set to
+  their values ([`envs.md`](envs.md) § 3.4). An engine's own settings are
+  its environment's, which its activation and its definition give
+  ([`envs.md`](envs.md) § 5.4).
+- **The wall.** A run is told its job's wall, in seconds, as
+  `FEMKIT_WALL_S`, counted from `FEMKIT_JOB_STARTED`. `job.sh` exports
+  the wall, where the job has one, and its start, each once, for every
+  stage (§ 4.2).
+- **Whether an engine can stop on the wall** is not measured.
+
+#### Block 10 · The monitor
+
+It starts the monitor (§ 4.3) on `{python}`, from the run's zip, at
+`nice 19`, in the background. It hands the monitor:
+
+- the run script's own PID, to watch;
+- the cores the run uses, `ranks × threads`;
+- the GPUs it asks, where it asks any;
+- inside a scheduler's job, that it runs in one;
+- the records a set's word is read from (§ 5.6), the run's own
+  `ended.json` and `checked.json` among them, which its closing `[STATUS]`
+  reads;
+- where the request names a `parser` (§ 2):
+  - that parser, by its path in the run's zip;
+  - the run's messages;
+  - the monitor's records, `progress.json` and `reading.json`;
+  - for a loop, its sets and how the loop runs;
+  - for a run of sets, the run's index, `sets.json`, which says the sets
+    taken over (§ 5.6).
+
+Its start, and any error loading it, are written to `run.log`.
+
+#### Block 11 · The command
+
+It runs these in order, each only once what ran before it exited 0:
+
+1. **The cut**, where the request states one and `ranks > 1`, as Elmer's
+   solve does. The cut is its engine's route's
+   ([`definitions.md`](definitions.md) § 4). Its output goes to the run's
+   log. It writes its `partitioning.<N>/` into the run's own mesh folder,
+   beside the linked files, never into the conversion's run (§ 4.1).
+   Where it does not exit 0, its status and its reason, `cut-failed`, are
+   kept for block 13.
+2. **`before`**, where the request states it, on `{python}`, its output
+   to the run's log. Where it does not exit 0, its status and its reason
+   are kept for block 13, and the command is not run (§ 2).
+3. **The command**, as a child, through its environment's launch line
+   where `ranks > 1` ([`envs.md`](envs.md) § 3.3). Its output goes to the
+   run's log, and its exit status is kept. Under a scheduler, no binding
+   or mapping options are added: the scheduler has placed the job.
+
+Either way, the script goes on to block 12.
+
+- **A run of sets** runs the cut once. The run then takes over each set
+  done in its newest run, and runs each other set in turn, in its own
+  folder, with its own `before`, command and check (§ 5.6).
+- **For a prepared case**, the steps its request lists run before and
+  after the command, each with its own log ([`models.md`](models.md)
+  § 8.3; not built yet, plan § 4, M8).
+
+#### Block 12 · The check
+
+When the request states a `check`, the script runs it, however the
+command exited. It runs on `{python}`, with the command's exit status in
+`FEMKIT_COMMAND_STATUS`, and its output goes to `check.log`.
+
+- What it reads and writes, and when it passes, are § 2's (*`before` and
+  `check`*). A solve's check also writes the effective parameters into
+  `check.log` ([`translation.md`](translation.md) § 14.1).
+- The script records nothing of the check. It keeps the check's exit
+  status, 0 where it held, for block 13.
+- For a run of sets, each set's check ran in its own folder (block 11).
+  The run's own verdict and outputs are then written from its sets
+  (§ 5.6). Where the run's blocks before its sets, the cut among them,
+  exited 0, that writing's exit is the run's status.
+
+#### Block 13 · `ended.json`, and the end
+
+It writes `ended.json`: how the command ended, with the reason a step of
+block 11 kept (§ 5.1). Then, with the environment still entered, the one
+reader of "finished" (§ 5.2) reads the run's records on `{python}`. Where
+the run finished, it writes its answer, `finished.json`. These are the
+script's last acts.
+
+It exits with the status `ended.json` records, or with 1 where that was 0
+and the check did not pass. So whoever started the script reads from its
+exit whether the run finished.
+
+**The exit status alone never says a run did what was asked.**
+ElmerSolver exits 0 when a solver module it names fails to load
+([`translation.md`](translation.md) § 14.2). A run's `check`, and for a
 solve its engine's parser's status ([`translation.md`](translation.md)
 § 13.3), is what makes `finished` mean finished.
 
 ### 4.1 The opener
 
 The **opener** is femkit's program that opens a run's inputs. It is a
-program of the zip (§ 1.1), written with the standard library alone, and it
-runs on the environment's own `python`, after the environment is entered
-(§ 4, block 8). For its run it:
+program of the zip (§ 1.1), which imports the standard library and the
+zip's own modules alone. It runs on the environment's own `python`, once
+the environment is entered (§ 4, block 8). It does what the steps below say,
+and nothing else.
 
-1. copies in, from the stage folder, the request, the inputs, the run
-   script, femkit's zip and `prepared.json`, and checks each of the others
-   against the SHA-256 `prepared.json` holds (§ 3, step 7). So each run keeps what it
-   ran with, whatever a later prep writes. A file changed since prep
-   refuses the run, `prepared-changed`, naming the file: prep again;
-2. finds each file the stage takes: in the newest finished run of the
-   stage that made it, by the one reader of "finished" (§ 5.2); in the run
-   `--from` names; or, for a file taken from the run another run took
-   from, in the run that run recorded (§ 2);
-3. checks its SHA-256 against that run's `outputs.json`. A file changed
-   since that run finished refuses the run, `shares-changed`, naming the
-   stage and the file;
-4. links it into the run, under the name prep wrote into the request
+#### Where a run is opened
+
+A run is opened on the machine that runs it, by its run script, at its
+start. The run script makes `run-NNN` and changes into it itself, since no
+Python runs before the activation, and the log opens first (§ 4). The
+opener then links what the stage takes, as step 2 finds it, at that
+start
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decisions 4 and 6, departures 2 to 4).
+
+#### Its six steps
+
+For its run, the opener:
+
+1. **copies in** each file the catalogue marks `copied` (§ 1.1), from the
+   stage folder:
+   - the request;
+   - the inputs;
+   - femkit's zip;
+   - the run script;
+   - `prepared.json`, last.
+
+   A set's input, in `sets/<name>/`, goes into `<name>/` (§ 5.6). It
+   checks each of them but `prepared.json`, and the folder's copy of its
+   machine's record where it lies, against the SHA-256 `prepared.json`
+   holds (§ 3, step 7). So each run keeps what it ran with, whatever a
+   later prep writes;
+2. **finds** the run each file the stage takes comes from:
+   - for a file taken from a stage, that stage's newest run, which must
+     have finished, by the one reader of "finished" (§ 5.2);
+   - for a file taken from the run another run took from, the newest run
+     of the first stage its `takes_from` lists, found the same way, and
+     then the run each record on the way names (§ 2);
+   - in place of that newest run, the run `--from` names, where it is a
+     run of that stage (§ 2). One not finished is read as named, with a
+     warning, `from-unfinished`;
+3. **checks** its SHA-256 against that run's `outputs.json`;
+4. **links** it into the run, under the name prep wrote into the request
    (§ 2). A folder the stage takes, such as Elmer's mesh folder, becomes a
    folder of the run's own, holding a link to each of its files. So a cut
-   writes its `partitioning.<N>/` beside the linked files, never into the
-   conversion's run (§ 4, block 11);
-5. records what it took, in the run's `shared.json` (§ 5.1);
-6. reads the install of the environment the run entered, from the
+   writes its `partitioning.<N>/` beside the linked files, in the run alone
+   (§ 4, block 11), never into the conversion's run, as a mesh folder that
+   is itself a link would take it. How Elmer's cut and its solve meet
+   such a folder is measured in [`translation.md`](translation.md) § 14.2;
+5. **records** what it took, in the run's `shared.json` (§ 5.1);
+6. **reads the install** of the environment the run entered, from the
    prefix's manifest, and hands it back to the run script, which records
    it (§ 4, block 8). It never refuses on it.
 
-`prepared-changed` and `shares-changed` are the only refusals at a run's
-start. Where a file it takes has no finished run, there is nothing to
-take: it links nothing more, and exits naming the stage and the file.
-`job.sh` never starts such a stage: it leaves it out (§ 4.2). Either way
-the run script stops before the command, saying why (§ 4, block 5). The
-opener does what this list says, and nothing else.
+#### Its refusals
 
-Measured (2026-12-11, Elmer 26.2, two ranks): ElmerGrid changes into the
-mesh folder of the run and writes `partitioning.2/` there, beside the linked
-files, and the conversion's run is left unchanged. ElmerSolver reads the cut
-there, and its field equals the one-rank field node by node to 4e-15. A
-mesh folder that is itself a link would take the cut into the conversion's
-run, which is why step 4 makes a folder of the run's own. The engine test
-`test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_the_one_process_answer`
-holds it ([`testing.md`](testing.md) § 1).
+The opener refuses a run at its start in three ways. Each is said with its
+code, which the run script records as the run's reason (§ 5.1):
 
-This departs from the earlier tool, whose prep opens a run and writes the
-paths of what it reads into it. Here a run is opened on the machine that
-runs it, by its run script, at its start, and the opener links what it
-takes, from each stage's newest finished run at that start. The run script
-makes `run-N` and changes into it itself, since no Python runs before the
-activation, and the log opens first (§ 4)
-([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md),
-departures).
+- `prepared-changed`: a file it copies, or the folder's copy of its
+  machine's record, changed since prep. It names the file, with prep again
+  as its next step (step 1).
+- `shares-changed`: a file it takes changed since the run that made it
+  finished, or that run records no SHA-256 of it, or the record that leads
+  to it names no run of its stage. It names the stage and the file (steps
+  2 and 3).
+- `shares-unfinished`: the stage a file is first taken from, as step 2
+  finds it, has no finished newest run, so there is nothing to take. An
+  older run of it never stands in (§ 2). It links nothing more, and names
+  that stage and the file.
 
-The install a run entered departs from the earlier tool as well. The
-earlier tool's program says its version in a banner in the session's log,
-and the environment keeps a list of what it was built with. femkit records
-the install's three keys in the run's start record, as data, read from the
-record the install wrote (step 6) rather than asked of the program as it
-runs. Neither refuses a run on it.
+On each of these refusals, the run script stops before the command with
+the opener's reason (§ 4, block 8), and its exit trap writes it in the run
+(§ 4, block 5). `job.sh` leaves out a stage that takes from a stage with
+no finished newest run, unless `--from` names a run of it (§ 4.2).
 
 ### 4.2 A job's script — `job.sh`
 
 Prep writes `job.sh` in the job's folder, from the job's request (§ 3,
 step 6). It is one script, the same with or without a scheduler (§ 4.4).
+It enters no environment, so it runs no Python. It starts no monitor of
+its own, and runs no command in an environment itself: each run script
+enters its stage's environment and starts its monitor.
 
-- **It opens as a run script does** (§ 4, blocks 1, 4 and 5): strict mode,
-  in its own folder, checked; its log, the job's own; and its traps. Its
-  traps are one handler for every stop signal, and an exit trap that
-  writes its end record (below). Its arguments are `--dry-run`,
-  `--from RUN` and `--cold` (§ 5), each passed on to its stages' run
-  scripts. `--cold` runs every stage anew, finished ones included, and
-  every set of a run of sets (§ 5.6).
-- **One start.** It writes a start record of the job in its folder: when,
-  the host, its process ID, its start time and the kernel's boot ID; the
-  wall it runs under, in seconds, where it has one: the one a launch
-  restated (§ 5), else its request's (§ 2), so a host that cannot ask its
-  process reads when it must have ended (§ 5.1, rule 4); with a
-  scheduler, the job ID and the cluster, the run folder's machine's
-  identity from its record's copy; and, for a start with `--cold`, that it
-  was, so a reader knows the job runs its finished stages again (§ 5.5). A
-  second start of the same scheduler
-  job, a requeue — its `FEMKIT_JOB_ID` the newest start record's job ID —
-  prints one line saying why to standard error, which the scheduler keeps
-  in the job's error file, writes nothing, and exits 2: a job is one start
-  (the person, 2026-10-31: "automatic retry is a residue of flat dir
-  design … retry need re-run. period."). A start with no `FEMKIT_JOB_ID`,
-  or another one, is a new start, as a `bash job.sh` the person types is.
-  Prep reads the same record, and its end record, so it never writes again
-  a job that is running (§ 1.2).
-- It prints its process ID and the line that stops it,
-  `femkit job cancel <its folder>` (§ 5.4), with the plain
-  `kill -TERM -<pgid>` beside it, for a machine with no femkit. It names
-  every folder it prints, its own and those of the lines it ends with,
-  from its own folder as it runs, by its full path there (§ 1), so a run
-  folder copied anywhere prints lines that work there. It sets
-  `FEMKIT_JOB_STARTED` once, for every stage, and exports its start
-  record's number, `FEMKIT_JOB_START_NUMBER`, so each run names the start
-  it runs in (§ 5.1).
-- **Then each stage in its order:**
-  - a stage whose newest run finished is **kept**: what it made is taken,
-    and it does not run again — but with `--cold`, under which it runs;
-  - a stage that takes from a stage whose newest run did not finish is
-    **left out**, named with what it waits on;
-  - a stage prep held back, which has no folder, is **held back**: named
-    so, and not run ([`workflow.md`](workflow.md) § 6). The stages that
-    take from it are left out. The job's state reads past them as
-    `job.sh` runs past them (§ 5.5, a job's open stages);
-  - every other stage **runs**: its run script runs in its stage folder,
-    and makes its next run.
+#### How it opens
 
-  `job.sh` asks no state table: these three rest on whether a run
-  finished. It enters no environment, so it runs no Python: it reads the
-  answer the one reader of "finished" recorded at the run's end,
-  `finished.json` in the stage's newest run (§ 4, block 13; § 5.2). A run
-  stopped before its end recorded none, so it has not finished. Each stage
-  kept, left out or run is written on the job's log, with why.
-- **A stage that fails does not stop the job**: the stages after it that
-  take from it are left out, and the rest run (§ 1.2;
-  [ADR 0032](../decisions/0032-one-job-per-case.md), departures; the
-  person, 2026-11-25: a stage depends on its own inputs alone). The
-  earlier tool's job stops on any step that does not exit 0. A stop signal
-  stops the stage that runs, with its whole process group, and no later
-  stage starts.
-- **Its end.** It ends with the job's next line to type (§ 1.2). Where a
-  stage failed, it says so: which stage, its run's log, and that launching
-  the job again runs what has not finished (§ 5.3). It exits 0 only when
-  every stage that counts toward its end (§ 1.3, `job_end`) finished:
-  kept, or run and finished. Otherwise it exits 1: such a stage failed, or
-  was left out. A stage that does not count, a validation's, is named
-  where it failed, with its run's log, and changes no end; prep renders
-  which stages count into `job.sh` from the table (not built yet, plan
-  § 4, H). Stopped by a signal, it exits 128 + the
-  signal's number. This is the rule of `job launch --foreground` (§ 5), so
-  whoever started the job reads from its exit whether it finished.
-- **Its end record.** As it ends, `job.sh` writes the end record of its
-  start, `end-NNN.json`, in its folder. NNN is its start record's number,
-  so the record names the start it ends by its name. A later start has no
-  end record until it ends itself, so it is never read as ended. The
-  record holds:
-  - `time`: when the job ended;
-  - `status`: the status it exits with (above), or that of a line of its
-    own that failed under strict mode;
-  - `signal`: the stop signal that ended it, by its name, such as `TERM`;
-    null where none did.
+It opens as a run script does (§ 4, blocks 1, 4 and 5), with its one start
+among them. In order:
 
-  It names no stage. `job.sh` reads whether a stage finished in its newest
-  run's `finished.json`; femkit asks the one reader of "finished" (§ 5.2).
-  What this start did with each stage is on the job's log, with why.
+1. **Its arguments**, in strict mode, in its own folder, checked:
+   `--dry-run`, `--from RUN` and `--cold` (§ 5). It passes `--from` and
+   `--cold` on to its stages' run scripts, and `--dry-run` asks each its
+   own dry run (§ 4.4). `--cold` runs every stage anew, finished ones
+   included, and every set of a run of sets (§ 5.6).
+2. **One start** (below), with the exit trap that writes its end.
+3. **Its log**, the job's own, `job.log`, teed as a run's is.
+4. **One handler for every stop signal.** It logs the signal and exits
+   128 + its number, and the exit trap writes the end on the way out
+   (*Its end record*, below).
+5. **Its process.** It prints its process ID and the line that stops it,
+   `femkit job cancel <its folder>` (§ 5.4), with the plain
+   `kill -TERM -<pgid>` beside it, for a machine with no femkit. It sets
+   `FEMKIT_JOB_STARTED` once, for every stage.
+
+#### One start
+
+**A job is one start**
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 6). `job.sh` writes a start record of the job in its folder,
+`start-NNN.json`, the next number. It is the start's address, by which
+femkit asks whether the start still goes (§ 5.1). Beside the address, it
+records:
+
+- the wall the job runs under, in seconds, where it has one: the one a
+  launch restated (§ 5), else its request's (§ 2). So a host that cannot
+  ask its process reads when it must have ended (§ 5.1, rule 4). Every
+  stage is told the same wall (§ 4, block 9);
+- with a scheduler, the job ID and the cluster, the identity of the run
+  folder's machine (§ 9.1);
+- for a start with `--cold`, that it was, so a reader knows the job runs
+  its finished stages again (§ 5.5).
+
+It then exports its number, `FEMKIT_JOB_START_NUMBER`, so each run names
+the start it runs in (§ 4, block 3). Prep reads the same record, and its
+end record, so it never writes again a job that is running (§ 1.2).
+
+- **A requeue starts nothing.** A second start of the same scheduler job,
+  a requeue, is one whose `FEMKIT_JOB_ID` is the newest start record's job
+  ID. It prints one line saying why to standard error, `requeued`, which
+  the scheduler keeps in the job's error file. It writes nothing, and
+  exits 2.
+- **Any other start is a new start**: one with no `FEMKIT_JOB_ID`, or
+  another one, as a `bash job.sh` the person types is.
+- **A dry run writes no start record.**
+
+#### Each stage, in its order
+
+For each stage, in its order, `job.sh` does one of four things:
+
+- **Held back.** A stage prep held back has no folder. It is named so,
+  and not run ([`workflow.md`](workflow.md) § 6).
+- **Kept.** A stage whose newest run finished is kept: what it made is
+  taken, and it does not run again. With `--cold`, it runs.
+- **Left out.** A stage that takes from a stage whose newest run did not
+  finish is left out, named with what it waits on. The stages that take
+  from a held-back stage are among them. A stage whose run `--from` names
+  is taken from as named, finished or not (§ 2).
+- **Runs.** Every other stage runs: its run script runs in its stage
+  folder, and makes its next run.
+
+```mermaid
+flowchart TD
+  S["the next stage, in its order"] --> H{"held back at prep?"}
+  H -- yes --> HB["held back: named, not run"]
+  H -- no --> K{"its newest run finished,<br/>and no --cold?"}
+  K -- yes --> KEPT["kept: what it made is taken"]
+  K -- no --> W{"a stage it takes from has no finished newest run,<br/>and --from names no run of it?"}
+  W -- yes --> OUT["left out: named, with what it waits on"]
+  W -- no --> RUN["runs: its run script makes its next run"]
+  HB & KEPT & OUT & RUN --> N{"another stage?"}
+  N -- yes --> S
+  N -- no --> E["what did not finish, then the next line"]
+  E --> X{"every stage that counts finished?"}
+  X -- yes --> X0["exit 0"]
+  X -- no --> X1["exit 1"]
+  X0 & X1 --> T["the exit trap writes end-NNN.json"]
+  SIG["a stop signal: the stage that runs stops"] -.->|"exit 128 + its number"| T
+```
+
+The job's state reads past a held-back stage and every stage that takes
+from it, as `job.sh` runs past them (§ 5.5, *a job's open stages*).
+
+`job.sh` asks no state table: whether a stage is kept, left out or runs
+rests on whether a run finished. It reads the answer the one reader of
+"finished" recorded at the run's end, `finished.json` in the stage's
+newest run (§ 4, block 13; § 5.2). A run stopped before its end recorded
+none, so it has not finished. Each stage held back, kept, left out or run
+is written on the job's log, with why.
+
+**A stage that fails does not stop the job.** The stages after it that
+take from it are left out, and the rest run (§ 1.2;
+[ADR 0032](../decisions/0032-one-job-per-case.md), departures). A stop
+signal stops the stage that runs, with its whole process group, and no
+later stage starts.
+
+#### Its end
+
+- **What did not finish.** Where a stage ran and did not finish, it says
+  so: which stage, its run's log, and that launching the job again runs
+  what has not finished (§ 5.3).
+- **The next line.** It ends with the job's next line to type (§ 1.2). It
+  names every folder it prints, its own and those of the lines it ends
+  with, from its own folder as it runs, by its full path there (§ 1). So
+  a run folder copied anywhere prints lines that work there.
+- **Its exit.** It exits 0 only when every stage that counts toward its
+  end (§ 1.3, `job_end`) finished: kept, or run and finished. Otherwise
+  it exits 1: such a stage failed, was left out or was held back. Stopped
+  by a signal, it exits 128 + the signal's number. This is the rule of
+  `job launch --foreground` (§ 5), so whoever started the job reads from
+  its exit whether it finished.
+- **A stage that does not count**, a validation's, is named where it
+  failed, with its run's log, and changes no end. Prep rendering which
+  stages count into `job.sh` from the table is not built yet (plan § 4,
+  H): every stage counts.
+
+#### Its end record
+
+As it ends, `job.sh` writes the end record of its start, `end-NNN.json`,
+in its folder. NNN is its start record's number, so the record names the
+start it ends by its name. A later start has no end record until it ends
+itself, so it is never read as ended.
+
+- **It records how `job.sh` ended**: when; the status it exits with, or
+  that of a line of its own that failed under strict mode; and the stop
+  signal that ended it, by its name, or none.
+- **It names no stage.** What this start did with each stage is on the
+  job's log, with why. `job.sh` reads whether a stage finished in its
+  newest run's `finished.json`; femkit asks the one reader of "finished"
+  (§ 5.2).
 - **Its exit trap writes it.** The trap is set as soon as the start record
   is written, so every end after that writes the end record once:
-  - its own end (above), once every stage was kept, run or left out;
+  - its own end, once every stage was held back, kept, left out or run;
   - a line of its own that failed under strict mode;
   - a stop signal, such as `job cancel`'s, or a scheduler's at its wall.
-    The handler logs the signal and exits 128 + its number, and the exit
-    trap writes the end on the way out.
 
-  Bash runs a trap only once the command it waits on has ended (the Bash
-  Reference Manual, § 3.7.6, *Signals*). So when the end is written, the
-  stage that ran has stopped, and every run the job started has ended. A
-  dry run, a requeue's second start and a start refused before its record
-  write no end.
-- **A start cut off has no end record.** A process killed outright runs no
-  trap. That is so for `SIGKILL`, for a scheduler's kill once its grace
-  time is over, and for a node that lost power or restarted. The one test
-  of a job going then asks its process on its host. Found gone there, the
-  one reader writes that start's cut-off record once, `gone-NNN.json`
-  beside its start record, as it writes a run's `gone.json` (§ 5.1). From
-  then every host reads the job ended. Until its host asks, another says it
-  may go; once its start plus its wall has passed, every host reads it
-  ended (§ 5.1, rule 4).
-- **Unlike a run's end.** A run's `ended.json` is never written on a stop
-  signal (§ 4, block 5), as the earlier tool's mark of a run's end is not.
-  A run's end says how its command ended, which a signal cuts short, and
-  rule 1 of "finished" reads it (§ 5.2). A job's end says only that
-  `job.sh` is over, and how. It judges no stage. A stop signal is how a
-  cancel ends a job, so its end is written then too.
-- It starts no monitor of its own, and runs no command in an environment
-  itself: each run script enters its stage's environment and starts its
-  monitor.
+Bash runs a trap only once the command it waits on has ended (the Bash
+Reference Manual, § 3.7.6, *Signals*). So when the end is written, the
+stage that ran has stopped, and every run the job started has ended. A
+dry run, a requeue's second start and a start refused before its record
+write no end.
+
+**A start cut off has no end record.** A process killed outright runs no
+trap:
+
+- one sent `SIGKILL`;
+- one a scheduler kills once its grace time is over;
+- one on a node that lost power or restarted.
+
+How every host then reads that start ended, by its cut-off record or by
+its wall, is § 5.1's (rules 3 and 4).
+
+**A job's end is unlike a run's.** A run's `ended.json` is never written
+on a stop signal (§ 4, block 5). A run's end says how its command ended,
+which a signal cuts short, and rule 1 of "finished" reads it (§ 5.2). A
+job's end says only that `job.sh` is over, and how. It judges no stage. A
+stop signal is how a cancel ends a job, so its end is written then too.
 
 ### 4.3 The monitor
 
-The monitor is the earlier tool's, copied. It is one standard-library
-program, `femkit/programs/stages/monitor.py`, which travels with femkit's
-programs (§ 1.1) and is started beside every run (§ 4, block 10). It
-observes, and never decides.
+The monitor is one program, `femkit/programs/stages/monitor.py`, which
+travels with femkit's programs (§ 1.1) and is started beside every run
+(§ 4, block 10)
+([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+decision 9). It imports the standard library and the zip's own modules
+alone. It observes, and never decides.
 
-It wakes every 10 seconds. It reads what the run's log gained. It samples
-what the run uses against what the job **holds**, never against the node:
-its CPU time against the cores the job holds, and its memory against the
-limit, where the scheduler's grant has one. Inside a scheduler's job, it
-samples the job's own control group. For a run here, it samples the run
-script's process tree, against the cores the run uses. It writes
-`monitor.log`, one line per record. It writes `util.csv`, a row each time a
-reading moved by a tenth of its last value, or 300 seconds passed:
+#### What it samples
+
+It wakes every 10 seconds. At each wake:
+
+- it reads what the run's log gained;
+- it samples what the run uses against what the job **holds**, never
+  against the node: its CPU time against the cores the job holds, and its
+  memory against the limit, where the scheduler's grant has one. Inside a
+  scheduler's job, it samples the job's own control group, against the
+  cores its affinity mask holds. For a run here, it samples the run
+  script's process tree, against the cores the run uses.
+
+It writes two files:
+
+- `monitor.log`, each line under one of the tags below;
+- `util.csv`, a row each time a reading moved by a tenth of its last
+  written value, or 300 seconds passed.
+
+#### What `monitor.log` holds
 
 | tag | when | says |
 |---|---|---|
-| `[MACHINE]` | first | the node, its cores, memory and GPUs |
-| `[MONITOR] start` | at start | the interval, the watched PID, the first reading |
-| `[STATUS]` | when the run's log grew, or, for a solve, when where it is moved; and once at the end | for a solve, where it is (below); for any other stage, what its log gained; inside a scheduler's job with `FEMKIT_WALL_S`, the time left before the wall |
-| `[WALL]` | inside a scheduler's job: once, when the wall cannot be counted; once, when it is near (below) | why |
-| `[MONITOR] job ended` | the first closing line | why it stopped: `stopped by SIGTERM`, or `watched pid N gone`. This is the closing record the state rules read (§ 5.2) |
-| `[STATUS]` | after it | the run's records as they stand: `ended.json`'s status and reason, `checked.json`'s verdict, or neither. It never says a state of its own: the run's state is the one reader of runs' (§ 5.2). The earlier tool's monitor asks its run reader. femkit's monitor runs on the environment's own `python`, with the standard library and femkit's stage programs' modules alone, which hold no reader of runs |
-| `[UTIL-SUMMARY]`, `[UTIL-BASIS]` | at the end | the CPU use's mean and range; what every percentage is a fraction of |
+| `[MACHINE]` | First. | The node, its cores and its memory, and its GPUs where the run asks for them. |
+| `[MONITOR] start` | At its start. | The interval, the watched PID and the memory first read. |
+| `[STATUS]` | While the run goes, as it moves (below). | Where a solve is, or what the log gained, with what the run uses. |
+| `[WALL]` | Inside a scheduler's job alone: once where the wall cannot be counted, and once where it is near (*The wall near*, below). | Why it cannot be counted, or that it is near. |
+| `[MONITOR] job ended` | Its first closing line. | Why it stopped, `stopped by SIGTERM` or `watched pid N gone`. |
+| `[STATUS]` | After it. | The run's records as they stand (below). |
+| `[UTIL-SUMMARY]`, `[UTIL-BASIS]` | At the end. | The CPU use's mean and range, and what every percentage is a fraction of. |
 
-It stops on `SIGTERM`, `SIGINT` or `SIGHUP`, as the run script's exit trap
-or a person sends them, or when the watched PID is gone. A stop that comes
-after it opens its log, and before the log holds `[MACHINE]` and `[MONITOR]
-start`, is held back until it does. The exit trap sends its stop only once
-the log is there (block 5). So even a run that ends at once leaves the
-machine line and the start before the closing record. A stop that a person
-or a scheduler sends before the log is opened ends the monitor with its
-closing lines alone. Measured 2026-12-03, on a loaded machine: a run
-that ended at once left a log that held the monitor's closing lines alone,
-without the machine line and the start.
+- **`[STATUS]` while the run goes** is written when the run's log grew,
+  or, for a solve, when where it is moved. For a solve it says where the
+  solve is (below), and for any other stage what its log gained. Each
+  line of where a solve is, or of what the log gained, ends with the run's
+  CPU share and memory. Inside a scheduler's job, where `FEMKIT_WALL_S` is
+  stated, it ends with the time left before the wall too.
+- **`[MONITOR] job ended`** is the closing record the state rules read
+  (§ 5.2).
+- **The closing `[STATUS]`** says `ended.json`'s status and reason,
+  `checked.json`'s verdict, or neither. It never says a state of its own:
+  the run's state is the one reader of runs' (§ 5.2). The monitor runs on
+  the environment's own `python`, and the zip's modules it imports hold no
+  reader of runs.
+- **`[UTIL-SUMMARY]`** says that the run ended before the first wake,
+  where it did.
 
-**Where a solve is, in the engine's words.** The monitor has no reader of
-its own, as the earlier tool's has none. For a solve, the run script hands
-it the parser its request names (§ 2; block 10). Each time the run's log or
-its messages grow, the monitor runs the parser's reading pass, `progress`,
-on what they gained, as the earlier tool's monitor feeds its reader only
-what its file gained. The parser's status reads the whole run with the same
-pass once, as the run ends ([`translation.md`](translation.md) § 13.3). The
-monitor runs the pass as the solve's check runs the parser's status, by the
-parser's one command line, from the run's zip, on `{python}`: the monitor is
-a stage program, which imports no engine's module
-([`framework.md`](framework.md) § 1.1), and a parser that fails stops no
-monitor. Each `[STATUS]` line then says where the run is:
+#### How it stops
+
+It stops on `SIGTERM`, `SIGINT` or `SIGHUP`, as the run script's exit
+trap or a person sends them, or when the watched PID is gone.
+
+- A stop that comes after it opens its log, and before the log holds
+  `[MACHINE]` and `[MONITOR] start`, is held back until it does.
+- The exit trap sends its stop only once the log is there (§ 4, block 5).
+  So even a run that ends at once leaves the machine line and the start
+  before the closing record.
+- A stop that a person or a scheduler sends before the log is opened ends
+  the monitor with its closing lines alone.
+
+#### Where a solve is, in the engine's words
+
+For a solve, the run script hands the monitor the parser its request
+names (§ 2; § 4, block 10). Each time the run's log or its messages grow,
+the monitor runs the parser's reading pass, `progress`, on what they
+gained. The parser's status reads the whole run with the same pass once,
+as the run ends ([`translation.md`](translation.md) § 13.3).
+
+- The monitor runs the pass by the parser's one command line, from the
+  run's zip, on `{python}`, as the solve's check runs the parser's status.
+- The monitor is a stage program, which imports no engine's module
+  ([`framework.md`](framework.md) § 1.1).
+- A parser that fails stops no monitor.
+
+Each `[STATUS]` line then says where the run is:
 
 - the solver phase underway, and how many are done, each as the parser's
-  pass names it ([`translation.md`](translation.md) § 13.3), never a study's
-  physics step nor a phase of the flowchart: Elmer's assembly and solve of each
-  solver, never its run's total time; the pieces femkit's main loop names
-  as it begins each. A solver phase is done once the engine says what it
-  took; one an error ended is not. Where the engine reports a solver phase
-  only once it ended, as Elmer's log does, it says the last one done;
+  pass names it ([`translation.md`](translation.md) § 13.3). It is never a
+  study's physics step, nor a phase of the flowchart. Where the engine
+  reports a solver phase only once it ended, as Elmer's log does, the line
+  says the last one done;
 - its last iteration, the solve it belongs to and its residual, where the
   engine reports them;
 - for a loop, the set it read, and how many sets are done of how many.
 
-A run of sets is read through `programs/stages/sets.py`, which codes
-`set.toml`'s rows for a run that goes (§ 5.6): a set is done by its word
-there, and has ended where its `ended.json` is there. The set read is the
-set underway, the one running; between two sets, and after the last, it is
-the last set that ended, by when its `ended.json` was written, so a run's
-record says where it got to: a set taken over keeps its earlier run's time,
-and a set this run ended is read after it. A loop the
-engine runs is read by `progress`, set by set, from each set its engine
-began: a set has ended where its messages reached their end or hold an
-error, and is done where they reached their end without one, as § 5.6 reads
-it. The set read is the first that has not ended, else the last that ended.
-Before any set began, the run's own folder is read. A stage that is no
-solve says what its log gained. This departs from the earlier tool, whose
-every point is a run of its own with its own monitor, and whose run door
-picks the point at work: here a run of sets is one run (§ 5.6), with one
-monitor, which picks the set it reads.
+#### Which set it reads
 
-**Its own record of what it read.** The pass is a program started at each
-wake, which keeps nothing from one wake to the next. So the monitor keeps a
-record of its reading, `reading.json`, which the pass reads and writes
-whole. For each folder read, it holds:
+A loop is one run (§ 5.6;
+[ADR 0032](../decisions/0032-one-job-per-case.md)), with one monitor,
+which picks the set it reads:
+
+- **A run of sets** is read through `programs/stages/sets.py`, which codes
+  `set.toml`'s rows for a run that goes (§ 5.6). A set is done by its word
+  there, and has ended where its `ended.json` is there. The set read is
+  the set underway, the one running. Between two sets, and after the last,
+  it is the last set that ended, by when its `ended.json` was written. So
+  a run's record says where it got to: a set taken over keeps its earlier
+  run's time, and a set this run ended is read after it.
+- **A loop the engine runs** is read by `progress`, set by set, from each
+  set its engine began. A set has ended where its messages reached their
+  end or hold an error, and is done where they reached their end without
+  one, as § 5.6 reads it. The set read is the first that has not ended,
+  else the last that ended.
+- **Before any set began**, the run's own folder is read.
+
+#### Its record of what it read — `reading.json`
+
+The pass is a program started at each wake, which keeps nothing from one
+wake to the next. So the monitor keeps a record of its reading,
+`reading.json`, which the pass reads and writes whole. For each folder
+read, it holds:
+
 - how far the log and the messages were read, in bytes, each through its
   last newline: a line not yet ended is read once it is;
-- where the run is, as far as it was read: the solver phase underway, how
-  many are done and the last one done; the last iteration; the first error; whether
-  the run reached its end, and so whether it ended and ended well; when it
-  began and when it ended, where the engine's records hold the time;
+- where the run is, as far as it was read:
+  - the solver phase underway, how many are done, and the last one done;
+  - the last iteration;
+  - the first error;
+  - whether the run reached its end, and so whether it ended and ended
+    well;
+  - when it began and when it ended, where the engine's records hold the
+    time;
 - what the parser carries to its next pass, its own and in its own words,
   such as Elmer's iterations not yet named by their solve.
 
-Each pass reads only what each file gained since, takes up the parser's
-reading where it stopped, and writes the record anew. A run's log and
-messages are written by that run alone, from its start (block 2: a run is
-one start), so a file only grows. The record holds counts and the last of
-each, never every iteration, so it stays small however long the log grows.
-A folder not yet in the record is read from its start.
+How it is kept:
 
-Where the parser's pass does not run, or leaves a record that does not
-read, the monitor says why once, on a `[STATUS]` line, and that wake says
-what the log gained, as for a stage that is no solve. It reads again at the next wake its
-files changed, as the earlier tool's monitor never stops reading: it
-observes, and never stops a run. As it closes, after its closing lines, it
-reads where the solve is once more, so a run shorter than its interval
-leaves its record too.
+- Each pass reads only what each file gained since, takes up the parser's
+  reading where it stopped, and writes the record anew.
+- A run's log and messages are written by that run alone, from its start
+  (§ 4, block 2: a run is one start), so a file only grows.
+- The record holds counts and the last of each, never every iteration, so
+  it stays small however long the log grows.
+- A folder not yet in the record is read from its start.
+- No reader but the monitor and its pass reads `reading.json`.
 
-**The wall near, where a wall is enforced.** Inside a scheduler's job,
-which holds a job to its wall, the monitor warns once, as the earlier
-tool's does, on a `[WALL]` line. It asks at every wake, from its last
-reading and the pace it measured:
-- for a loop, where the sets left, those not yet ended, need more than the
-  time left, at the pace of the sets it timed (below);
-- otherwise, and for a loop none of whose sets it timed yet, where the time
-  left falls below the longest solver phase the run has taken so far.
+**Where the pass does not run**, or leaves a record that does not read,
+the monitor says why once, on a `[STATUS]` line, and that wake says what
+the log gained, as for a stage that is no solve. It reads again at the
+next wake its files changed: it observes, and never stops a run. As it
+closes, after its closing lines, it reads where the solve is once more, so
+a run shorter than its interval leaves its record too.
 
-It times each solver phase by its own clock, as the earlier tool times its
-steps: from the end of one to the end of the next, the first from the
-monitor's start. It times each set by the set's own records, as the
-earlier tool times its points, over the sets this run computed, never one
-taken over (`sets.json`, § 5.6): a set of a run of sets from when its
-`started.json` was written to when its `ended.json` was, so its time holds
-its check too; a set of a loop the engine runs from its messages' first
-record to the one that ended it, by the times they hold, as the parser's
-pass gives them. A set not yet ended is not timed.
+#### The wall near, where a wall is enforced
 
-A run that states no solver phases and runs no loop is never warned. The
-warning stops nothing and asks nothing. On this workstation, and on any
-machine without a scheduler, nothing holds a job to its wall (§ 5.1, rule
-4), and the earlier tool counts no wall for a run there: the monitor shows
-progress alone, with no time left, no `[WALL]` line and no warning. The run
-door still holds a silent run to its wall on any machine (§ 5.2, rule 5),
-from the run's newest write, not from the monitor's count.
+Inside a scheduler's job, which holds a job to its wall, the monitor warns
+once, on a `[WALL]` line. It asks at every wake, from its last reading and
+the pace it measured:
 
-**Its record, and where it is shown.** What the monitor reads of a solve,
-and its warning, are also a record, `progress.json`, so a reader takes
-them as data, never from the log's text. The monitor writes it whole each
-time where the run is moves, through the documents module: when it read
-it; the solver phase underway, how many are done and the last one done;
-the last iteration, its solve and its residual; for a loop, the set it read; where
-a wall is enforced, the moment it falls; and the warning once given. The
-catalogue declares it and `reading.json` (§ 1.1); no reader but the monitor
-and its pass reads `reading.json`. It holds no count of a loop's sets: every
-reader shows the run door's (§ 5.6), and the monitor's own count is in its
-line alone. Where a running run is shows beside its state's words (§ 5.2,
-rule 6), in `job status` (§ 8) and wherever a run's words are shown;
-`case show` shows where a stage's newest run is or got to
-([`workflow.md`](workflow.md) § 7), a solver phase a run that is over did
-not finish said as not finished. Each reads that record, and says it in one
-form of words, the documents module's. So a long solve shows how far it has
-got. This departs from the earlier tool, whose run door runs its reader
-itself: femkit's readers read the monitor's record, which alone holds the
-warning, a thing only the monitor knows. The moment the wall falls it holds
-as the job's start and its wall give it, which the job's start record holds
-too (§ 5.1); its readers take it from that record with M4 (plan § 4).
-Telling channels outside the run, as the earlier tool's notifications do,
-is not scheduled.
+- for a loop, whether the sets left, those not yet ended, need more than
+  the time left, at the pace of the sets it timed (below);
+- otherwise, and for a loop none of whose sets it timed yet, whether the
+  time left falls below the longest solver phase the run has taken so
+  far.
+
+It times these:
+
+- each solver phase, by its own clock: from the end of one to the end of
+  the next, the first from the monitor's start;
+- each set, by the set's own records, over the sets this run computed,
+  never one taken over (`sets.json`, § 5.6):
+  - a set of a run of sets, from when its `started.json` was written to
+    when its `ended.json` was, so its time holds its check too;
+  - a set of a loop the engine runs, from its messages' first record to
+    the one that ended it, by the times they hold, as the parser's pass
+    gives them.
+
+A set not yet ended is not timed. A run that states no solver phases and
+runs no loop is never warned. The warning stops nothing and asks nothing.
+
+**No wall is counted where none is enforced.** On a machine without a
+scheduler, such as a workstation, nothing holds a job to its wall (§ 5.1,
+rule 4). There the monitor shows progress alone, with no time left, no
+`[WALL]` line and no warning. The run door still holds a silent run to its
+wall on any machine (§ 5.2, rule 5), from the run's newest write, not from
+the monitor's count.
+
+#### Its record of a solve — `progress.json`, and where it is shown
+
+What the monitor reads of a solve, and its warning, are also a record,
+`progress.json`, so a reader takes them as data, never from the log's
+text.
+
+- The monitor writes it whole, through the documents module, each time
+  where the run is moves, and when it warns.
+- It holds where the solve is, the set it read for a loop, the moment the
+  wall falls where one is enforced, and the warning once given. Its fields
+  are its schema's, `Progress`, rendered in
+  [`../formats/jobs.md`](../formats/jobs.md).
+- It holds no count of a loop's sets: every reader shows the run door's
+  (§ 5.6), and the monitor's own count is in its line alone.
+- The catalogue declares it and `reading.json` (§ 1.1).
+
+Where a running run is shows beside its state's words (§ 5.2, rule 6), in
+`job status` (§ 8) and wherever a run's words are shown. `case show` shows
+where a stage's newest run is or got to ([`workflow.md`](workflow.md)
+§ 7), a solver phase a run that is over did not finish said as not
+finished. Each reads that record, and says it in one form of words, the
+documents module's. So a long solve shows how far it has got.
+
+Every reader takes where a solve is from the monitor's record. Of what it
+holds, the warning is a thing only the monitor knows. The moment the wall
+falls is the job's start plus its wall, which the job's start record holds
+too (§ 5.1). Its readers show it from the monitor's record. Their taking
+it from the job's start record, so that the monitor's record holds the
+warning alone, is not built yet (plan § 4, M4).
 
 ### 4.4 A job on its own — by hand, through a scheduler, and its dry run
 
@@ -1741,49 +2200,62 @@ A job runs with no femkit installed on the machine
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decision 4).
 
-- **`bash job.sh`, typed in a job's folder, runs the job**: the study's
-  geometry job first, then each case's job. `femkit job launch` starts the
-  same script, here, or through its scheduler header (§ 5). Both ways run
-  the same code and leave the same records, and femkit reads them
-  afterwards.
-- **A thin scheduler header around one unchanged `job.sh`.** On a machine
-  with a scheduler, prep writes `submit.sh` in the job's folder from the
-  job's request; its header, from its kind's (§ 7), is not built yet (plan
-  § 4, M4). It exports what the scheduler
-  granted under femkit's name for each role, `FEMKIT_JOB_` and the role in
-  capitals (`FEMKIT_JOB_ID`, `FEMKIT_JOB_RANKS`,
-  `FEMKIT_JOB_CORES_PER_RANK`, `FEMKIT_JOB_CORES_ON_NODE`,
-  `FEMKIT_JOB_GPUS`, `FEMKIT_JOB_NODES`), from its kind's `job_variables`
-  (§ 7), then runs `job.sh`. `job.sh` and the run scripts read only those
-  names, so a job typed by hand inside an allocation is a start by hand.
-  For one folder and one record, `job.sh` is the same with a scheduler and
-  without, and `submit.sh` is the one addition: a test holds it byte for
-  byte. A hand-typed
-  `sbatch submit.sh` finds everything on disk. No stage has a scheduler
-  header of its own: a job is what is sent.
-- **The dry run.** `bash job.sh --dry-run` shows, stage by stage, what the
-  job would keep, leave out, link and run, by each run script's own dry run
-  (§ 4, block 1), and writes nothing. A stage it would run counts as
-  finished for the stages after it: a stage that takes from one would run
-  after it, and its run script's own dry run, which can link nothing that
-  stage has not made yet, is not asked. It exits 0 where it leaves no stage
-  out.
-- **`--from RUN`** works by hand too: `job.sh` passes it on to the opener
-  (§ 2).
+#### By hand
+
+`bash job.sh`, typed in a job's folder, runs the job: the study's geometry
+job first, then each case's job. `femkit job launch` starts the same
+script, here, or through its scheduler header (§ 5). Both ways run the
+same code and leave the same records, and femkit reads them afterwards.
+`--from RUN` works by hand too: `job.sh` passes it on, through each run
+script, to the opener (§ 2).
+
+#### Through a scheduler, one unchanged `job.sh`
+
+On a machine with a scheduler, prep writes `submit.sh` in the job's
+folder, from the job's request. Its header, from its kind's (§ 7), is not
+built yet (plan § 4, M4). `submit.sh` exports what the scheduler granted
+under femkit's name for each role, `FEMKIT_JOB_` and the role in capitals,
+from its kind's `job_variables` (§ 7):
+
+- `FEMKIT_JOB_ID`;
+- `FEMKIT_JOB_RANKS`;
+- `FEMKIT_JOB_CORES_PER_RANK`;
+- `FEMKIT_JOB_CORES_ON_NODE`;
+- `FEMKIT_JOB_GPUS`;
+- `FEMKIT_JOB_NODES`.
+
+It then runs `job.sh`. These rules hold:
+
+- **`job.sh` and the run scripts read only those names.** So a job typed
+  by hand inside an allocation is a start by hand.
+- **`job.sh` is the same with a scheduler and without**, for one folder
+  and one record. `submit.sh` is the one addition.
+- **A hand-typed `sbatch submit.sh` finds everything on disk.**
+- **No stage has a scheduler header of its own**: a job is what is sent.
+
+#### Its dry run
+
+`bash job.sh --dry-run` shows, stage by stage, what the job would keep,
+leave out, link and run, by each run script's own dry run (§ 4, block 1),
+and writes nothing. A stage it would run counts as finished for the stages
+after it: a stage that takes from one would run after it, and its run
+script's own dry run, which can link nothing that stage has not made yet,
+is not asked. It exits 0 where it leaves no stage out and holds none back.
+
+#### A start by hand
+
 - **A job started by hand has no address** (§ 5.4). `job status` of its
   folder reads whether it goes by the one test of a job going (§ 5.1): its
   start's end record or cut-off record, and, where there is neither, the
-  process its start record names.
-  So the stages such a job holds read `in_job` while it goes, as they do
-  for a job `job launch` started (§ 5.5), and `job cancel` of its folder
-  stops it (§ 5.4).
+  process its start record names. So the stages such a job holds read
+  `in_job` while it goes, as they do for a job `job launch` started
+  (§ 5.5), and `job cancel` of its folder stops it (§ 5.4).
 - **A start by hand is a start.** No run script refuses a start that
-  `job launch` did not make. This departs from the earlier tool, whose run
-  script refuses a start its launch did not make,
-  since a script started by hand has no context. Here the context is in the
-  job's folder: its start record names the job, and each run records what
-  it took ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md),
-  departures).
+  `job launch` did not make. The context a run needs is in the job's
+  folder: its start record names the job, and each run records what it
+  took
+  ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+  decisions 4 and 6, departure 1).
 
 ## 5. Launching a job
 
@@ -1823,9 +2295,9 @@ alone. `job.sh` takes `--cold` too.
 `--wall` restates the job's wall for this launch alone: the one thing a
 launch may restate (§ 1.2). It reaches the runs as `FEMKIT_WALL_S`, set by
 the launch in `job.sh`'s environment, and with a scheduler it goes with the
-submission too. `job.sh` takes no `--wall`; a run script keeps an outer
-`FEMKIT_WALL_S` over its request's (§ 4, block 9). `--from RUN` is passed on
-to `job.sh` (§ 4.2).
+submission too. `job.sh` takes no `--wall`; it keeps an outer
+`FEMKIT_WALL_S` over its request's, and its runs take it (§ 4.2; § 4,
+block 9). `--from RUN` is passed on to `job.sh` (§ 4.2).
 
 Then it writes the job's address (§ 5.4). The job's own records, its start
 and end records and each run's, are the job's (§§ 4.2, 5.1). The launch

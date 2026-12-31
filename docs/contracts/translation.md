@@ -2445,6 +2445,16 @@ its run's folder, with its mesh linked there as `mesh`
 ([`jobs.md`](jobs.md) § 4.1). ElmerSolver reads it so serially, and on two
 ranks once the mesh is cut for them ([`mesh.md`](mesh.md) § 3.2).
 
+**Its mesh cut in the solve's own run.** The solve's run holds its mesh as
+a folder of the run's own, with a link to each file of the conversion's
+mesh ([`jobs.md`](jobs.md) § 4.1, step 4). Measured on two ranks:
+
+- ElmerGrid's cut changes into that folder and writes `partitioning.2/`
+  there, beside the linked files;
+- the conversion's run is left unchanged;
+- ElmerSolver reads the cut there, and its field equals the one-rank field
+  node by node to 4e-15.
+
 **Its results folder.** Without a results folder, it writes its default
 outputs, `case.result`, `case.ep` and its VTU, into the mesh folder, the
 link's target. It writes an `Output File` there even when a results folder
@@ -2466,7 +2476,8 @@ never the exit alone:
   its iteration limit
   (`IterSolve: Numerical Error: Too many iterations were needed.`);
 - it exits 2 for an error at run time;
-- it exits 0 when a solver module it names fails to load.
+- it exits 0 when a solver module it names fails to load, its log ending
+  with the loader's errors.
 
 **A linear solve that stops at its iteration limit**, measured on the
 Laplace square. While `Linear System Abort Not Converged = False` lets the

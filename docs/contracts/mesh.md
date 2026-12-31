@@ -408,8 +408,8 @@ ElmerSolver of Elmer 26.2, on the same square:
   (0.25, 0.5) and (0.75, 0.5) is the one rank's: 0.25 and 0.75, to the 13
   digits Elmer prints.
 
-The cut in the solve's own run, as measured, and the engine test that
-holds it are [`jobs.md`](jobs.md) § 4.1's.
+The cut in the solve's own run, as measured, is
+[`translation.md`](translation.md) § 14.2's.
 
 What ElmerGrid and ElmerSolver do with **a piece two groups share** is
 measured in [`geometry.md`](geometry.md) § 5.1: `elmergrid`'s
