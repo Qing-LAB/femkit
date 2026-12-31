@@ -105,8 +105,8 @@ decision 7).
 #### A run folder carries its machine's record
 
 Each stage folder and job folder of a run folder keeps a copy of the
-machine's record, taken at its first prep. Its runs read that copy. Which
-record each step of a later prep reads is § 3, step 2's.
+machine's record, taken at its first prep. What reads that copy, and which
+record each step of a later prep reads, is § 3, step 2's.
 
 Every command that takes the machine holds its run folder to it, however the
 machine is chosen: named by `--machine`, found by its identity, or `local`
@@ -738,47 +738,83 @@ request, which names the environment by its name (§ 2). No stage, and no
 stage's record, holds it ([`workflow.md`](workflow.md) § 4). A finished
 stage keeps the environment its request names: prep uses it as it is (§ 3).
 
-## 2. The request — a stage's `job.toml`
+## 2. The request — `job.toml`
+
+Prep writes a request, `job.toml`, into each stage folder and each job
+folder (§ 3). A request holds only what its stage or job asks for, and
+nothing about a machine. Its schema model, `jobs.request.JobRequest`, is
+the authority for every field. `schema docs` renders it into
+[`../formats/jobs.md`](../formats/jobs.md).
+
+#### A stage's request
+
+A stage's request runs one command in one environment. An Elmer solve's,
+as prep writes it:
 
 ```toml
+name = "solve-4d5e6f7a8b9c"            # its kind, and its ID's first 12 hexadecimal digits
 environment = "elmer"                  # by name: the one its job uses of its tool's family (§ 1.3)
 command = ["ElmerSolver", "case.sif"]
-inputs = ["case.sif"]                  # copied into each run
-name = "bowtie-gap"
+inputs = ["case.sif", "on_groups.json", "parameters.json"]   # copied into each run
+programs = ["programs/engines/elmer/parser.py", "programs/stages/check_groups.py"]   # femkit's own, by their paths from femkit/ (§ 1.1)
+outputs = ["results", "status.json"]   # what its tool promises; made read-only once checked
+before = ["{python}", "{zip}", "programs/stages/check_groups.py", "on_groups.json", "{share:groups.json}", "before.json"]
+check = ["{python}", "{zip}", "programs/engines/elmer/parser.py", "status", "parameters.json", "run.log", "messages.jsonl", "status.json", "checked.json", "outputs.json", "results"]
+cut = ["ElmerGrid", "2", "2", "{share:mesh}", "-metis", "4"]   # its mesh cut for its ranks, in its own run (§ 4, block 11)
+parser = "programs/engines/elmer/parser.py"   # a solve's: its engine's parser
 
 [resources]
 ranks = 4
 threads = 2                            # per rank
 gpus = 0                               # per node, a count; 0 states "no GPU"
+
+[[shares]]                             # each file it takes from an earlier stage (below)
+folder = "../../convert/9c1e…"
+file = "mesh"
+placed = true                          # under the fixed name its program reads it by
+
+[[shares]]
+folder = "../../convert/9c1e…"
+file = "report.json"
+
+[[shares]]
+folder = "../../geometry/3f2a…"
+file = "groups.json"
+takes_from = ["../../convert/9c1e…", "../../mesh/77b0…"]   # from the geometry run its mesh was made from
 ```
 
-A request femkit writes for a stage may add:
+A stage may state these too, as its kind, its part's script or its case's
+loop asks:
 
 ```toml
-programs = ["programs/stages/check_mesh.py"]              # femkit's own, by their path from femkit/ (§ 1.1)
-imports = ["programs/compare.py"]                # an observe stage's: femkit's modules its script imports (§ 1.1)
-one_process = true                               # § 1.1
-outputs = ["mesh.msh", "regions.json"]           # what its tool promises; made read-only once checked
-check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "recipe.json", "regions.json"]   # the tool's check of them
-shares = [{ folder = "../../geometry/3f2a…", file = "geometry.xao" }] # what it takes from an earlier stage
-sets = ["wavelength-500nm", "wavelength-600nm"]  # a run of sets, each set's input in sets/<name>/ (§ 5.6)
-loop = "engine"                                  # or the engine's own loop, every set in one engine run (§ 5.6)
-before = ["{python}", "{zip}", "programs/stages/check_groups.py", "on_groups.json", "{share:groups.json}", "before.json"]   # run before the command; must pass; writes before.json
-parser = "programs/engines/elmer/parser.py"                       # a solve's: its engine's parser, which the monitor reads its run through (§ 4.3)
+one_process = true                     # its kind runs one process (§ 1.1)
+imports = ["programs/compare.py"]      # a translate or an observe stage's: femkit's modules its part's script imports (§ 1.1)
+sets = ["wavelength-500nm", "wavelength-600nm"]   # a solve's, where its case has a loop: a run of sets, each set's input in sets/<name>/ (§ 5.6)
+loop = "engine"                        # a solve's, with sets: the engine runs them itself, in one engine run (§ 5.6)
 ```
 
-A solve's request names its engine's parser, `parser`, by its path in
-`programs.toml`. The run script hands it to the monitor (§ 4, block 10),
-which reads the run's progress through it (§ 4.3), and the run door reads a
-set of a loop the engine runs through it (§ 5.6).
+A share may state `linked` too: the name it stands under in the run, where
+the run holds another file of its own name (*What a run takes*, below).
 
-A job's request, in its job folder, lists its stages, in order, by their
-paths from its folder, and states the job's resources (§ 1.2):
+- **Its environment is named, never an install.** Which install of it a run
+  entered is the run's own record (§ 4, block 8), never a reason to stop
+  ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
+- **A solve names its engine's parser**, `parser`, by its path in
+  `programs.toml`. The run script hands it to the monitor (§ 4, block 10),
+  which reads the run's progress through it (§ 4.3). Where the engine runs
+  a loop itself, the run door reads each of its sets through the parser too
+  (§ 5.6).
+
+#### A job's request
+
+A job's request, in its job folder, lists its stages in order, by their
+paths from its folder. It states the job's resources and the line the job
+ends with, `next` (§ 1.2):
 
 ```toml
 name = "size-0.05m-elmer"
-stages = ["../../mesh/77b0…", "../../convert/9c1e…", "../../solve/4d5e…", "../../read/a1b2…",
-          "../../observe/c3d4…"]
+stages = ["../../mesh/77b0…", "../../convert/9c1e…", "../../solve/4d5e…", "../../read/a1b2…", "../../observe/c3d4…"]
+
 [resources]
 ranks = 4
 threads = 2
@@ -787,317 +823,512 @@ wall = "02:00:00"
 memory = "16G"                         # per node
 partition = "<partition>"              # the queue, on a machine with a scheduler
 qos = "<qos>"                          # where the record lists QOS for the partition
+
+[[next]]                               # the study's closing step (§ 1.2)
+operation = "result.show"
+
+[next.request]
+project = "laplace_square"
+study = "potential_distribution"
+engine = "elmer"
+machine = "local"
 ```
 
-The schema model is the authority for every field (`docs/formats/`). The
-request holds only what this stage or job asks for, and nothing about a
-machine.
+#### What a request asks of the machine
 
-- **Every resource is stated**, and none is defaulted
-  ([`framework.md`](framework.md) § 4). `ranks`, `threads` and `gpus` are
-  always stated. A job's `wall`, `memory` and queue are stated on a machine
-  with a scheduler. On a machine without one, the queue and memory are not
-  read, and preparation says so. So one request serves a cluster and the
-  workstation. There, a stated wall is the job's own, and its runs are told
-  it (§ 4, block 9).
+A stage's request states its own counts alone. A job's states these
+(§ 1.2):
+
+- the largest counts its stages ask;
+- its queue;
+- its wall;
+- its memory.
+
+Every request is held to these rules:
+
+- **Every resource is stated, and none is defaulted**
+  ([`framework.md`](framework.md) § 4).
+  - `ranks`, `threads` and `gpus` are always stated.
+  - A job's `wall`, `memory` and queue are stated on a machine with a
+    scheduler.
+  - On a machine without one, the queue and memory are not read (§ 3,
+    step 3), and a stated wall is the job's own, which its runs are told
+    (§ 4, block 9). So one request serves a cluster and the workstation.
 - **One node.** A job runs on one node. `memory` and `gpus` are stated per
   node, as the record measures nodes and the scheduler grants them.
-- **A GPU ask is a count.** No field names a card.
-- **One spelling each.** `wall` is `[D-]HH:MM:SS`, with at least three
-  parts. `04:30` is refused, because a scheduler reads it as four minutes
-  thirty. `memory` is a positive whole number with its unit (`K`, `M`, `G`,
-  `T`, `P`). A bare number is megabytes to SLURM, and `--mem=0` means the
-  whole node.
-- `partition` and `qos` together name one of the machine's queues (§ 9.1).
-  Which queue to spend the wall time in is the person's judgement.
+- **A GPU ask is a count.** No field names a card
+  ([`framework.md`](framework.md) § 4).
+- **One spelling each.**
+  - `wall` is `[D-]HH:MM:SS`, with at least three parts. `04:30` is
+    refused, because a scheduler reads it as four minutes thirty.
+  - `memory` is a positive whole number with its unit: `K`, `M`, `G`, `T`
+    or `P`. A bare number is megabytes to SLURM, and `--mem=0` means the
+    whole node.
+- **`partition` and `qos` together name one of the machine's queues**
+  (§ 9.1). Which queue to spend the wall time in is the person's to judge.
 - **Process counts, threads and GPUs are the run's alone.** Prep fixes them
-  in the request from the study's tables, and they never enter a stage's
-  record ([`workflow.md`](workflow.md) § 4). So a mesh an engine needs cut
-  for its process count is cut in the solve's own run, for the count prep
-  fixed, and the cut is written there, never into the mesh it links:
-  Elmer's, by its cut (§ 4, block 11). The conversion is the same whatever
-  the count.
-- **`{share:NAME}` names a file the stage takes** in a `command`, `before`
-  or `check`, by the name it stands under in the run: its own, or its
-  share's `linked` (below). It is a placeholder of the core's one grammar
-  ([`core.md`](core.md) § 2.1), and names the file's link in the run (§ 4.1).
+  in the request from the study's tables. They never enter a stage's record
+  ([`workflow.md`](workflow.md) § 4).
+  - So a mesh an engine needs cut for its process count is cut in the
+    solve's own run, for the count prep fixed.
+  - The cut is written there, never into the mesh it links: Elmer's, by its
+    `cut` (§ 4, block 11).
+
+#### Its placeholders
+
+A request's `command`, `before`, `check` and `cut` may name three
+placeholders of the core's one grammar ([`core.md`](core.md) § 2.1):
+
 - **`{python}` is the environment's own `python`**, the one block 8
-  verifies (§ 4). It is a placeholder of the core's one grammar. Its name
-  is declared once, in `femkit/definitions/stages.py`, the lowest layer
-  that reads it. The request reads it from there (not built yet, plan § 4,
-  J). So a command never finds a `python` on `PATH`. The earlier tool runs
-  everything on its environment's `python` by its path, since a site's
-  `python` can stay first on `PATH` after an activation.
+  verifies (§ 4;
+  [ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+  decision 5).
+  - So a command never finds a `python` on `PATH`, where a site's `python`
+    can stay first after an activation.
+  - Its name is declared in `femkit/definitions/stages.py`, the lowest
+    layer that reads it. The request reading it from there, so that it is
+    declared once, is not built yet (plan § 4, J).
 - **`{zip}` is the run's copy of femkit's zip**, which starts the program
-  its next word names (§ 1.1). It is a placeholder of the core's one
-  grammar.
-- **What the person brings is copied; what the workflow made is taken**
-  (the person, 2026-11-25).
-  - **Copied.** An input is a file of the stage folder, copied into each
-    run. This is the person's earlier rule: every file is a real copy,
-    since a link dangles once a folder is synced elsewhere, and an engine
-    may write into a file it continues from.
-  - **Taken.** A file another stage made, such as a geometry or a mesh, is
-    taken from that stage. The request names the stage's folder and the
-    file, never a run of it. The opener links the file into the run from
-    that stage's newest finished run, when the run starts (§ 4.1). An older
-    run never stands in (the person's earlier rule).
-  - **Linked.** Each taken file is a symbolic link in the run, relative, so
-    it holds wherever the run folder moves. It is read in place, and its
-    SHA-256 is checked against its run's `outputs.json`, which made it
-    read-only when that run finished (ADR 0016 decision 10: what the
-    workflow made is read where it was made). Its name in the run is fixed
-    by prep and written into the request: the name its program reads it by,
-    where it is `placed`, as ElmerSolver reads its mesh as the folder
-    `mesh`, or otherwise a name no other file of the run takes. That is its
-    own name, but where the run holds another file of that name — what the
-    stage gives, an input, or another file it takes — then its role in its
-    stage stands before it, as a folder: the share's `linked`. So the
-    pass-through, which gives the `mesh.msh` it passes on, takes the
-    script's `mesh.msh` as `given/mesh.msh`, and its program is handed that
-    name ([`workflow.md`](workflow.md) § 2.3). One rule says the name,
-    `documents.in_run`, which the request, the opener and the run script
-    share, and the run's `shared.json` records it (§ 5.1). A placed name the
-    run holds already is refused at prep, `placed-twice`. This departs from
-    the earlier tool, which copies a carried file in under its own name for
-    its engine to write over: a link read in place is never written over
-    (ADR 0016 decision 10), so a file its stage gives under the same name
-    stands apart from it instead.
-  - Measured 2026-11-28, with ElmerSolver of Elmer 26.2, run from a folder
-    holding a link `mesh` to a mesh folder, relative or absolute, serially
-    and on two ranks. It reads the mesh through the link. Unless its input
-    names a results folder, it writes its default outputs into the mesh
-    folder, the link's target. So no line femkit writes in an input makes
-    it write there ([`translation.md`](translation.md) § 14.2).
-  - An output whose artifact is a folder is taken file by file. Each file
-    is recorded in `outputs.json` by its path from the run. The run holds
-    the folder as a folder of its own, with a link to each file (§ 4.1).
-  - **A file taken from the run another run took from.** Its request lists
-    the stages whose runs lead to it. The opener reads a run of the first,
-    as above. That run's `shared.json` names the run it took of the next
-    stage, and so on. The file is taken from the run so named, never from
-    its stage's newest run. So an observe stage reads the engine's mesh
-    report and the geometry's `groups.json` of the very mesh its solve's run
-    read, and NGSolve's solve of a component's own mesh reads the very mesh
-    its conversion read ([`workflow.md`](workflow.md) § 2.1). The request
-    names that list `takes_from`.
-  - **The run each file was taken from is recorded**, in the run's
-    `shared.json` (§ 5.1): the stage's folder, the run, whether `--from`
-    named it or which run's record led to it, the file, its SHA-256 and its
-    link's name. So a run says which run it read, however many runs that
-    stage has later ([ADR 0027](../decisions/0027-the-translation.md)
-    decisions 5, 9). This is the earlier tool's `.continued-from`.
-  - **`--from RUN`** names another run to take from, in place of that
-    stage's newest finished run, as the earlier tool's `--from` names the
-    run a stage continues from. `job launch` and `bash job.sh` pass it on
-    to the opener of each stage that takes from that run's stage (§ 4.2).
-    Any run of it may be named, finished or not. One not finished is a
-    warning, naming its state. A file taken through it follows from it.
+  its next word names (§ 1.1).
+- **`{share:NAME}` names a file the stage takes**, by the name it stands
+  under in the run: its own, or its share's `linked` (below). It names the
+  file's link in the run (§ 4.1).
 
-- **`before`** is a command run before `command`, in the same environment
-  and run. It is femkit's own program, as `check` is. Where it does not exit
-  0, the command is not run. `ended.json` records its status and its reason,
-  *stopped before the command*. The program writes its own verdict,
-  `before.json`: whether it passed, and its reason, a code and its
-  sentence, as a check's is. The check then runs, as after any failure. A solve's groups check is one such program
-  ([`workflow.md`](workflow.md) § 2.1).
-- **A check is the tool's verdict.** `check` is a command run after
-  `command`, however the command ended, in the same environment and run. It
-  is given the inputs, what the command left, and the command's exit status
-  in `FEMKIT_COMMAND_STATUS`. So a failed solve's check reads what its
-  engine left, through the engine's parser, and says why it failed: Elmer's
-  log, or the run's messages for an engine whose input is a program
-  ([ADR 0027](../decisions/0027-the-translation.md) decision 11;
-  [`translation.md`](translation.md) § 13.3). A check never passes a run
-  whose command did not exit 0. It writes two records:
-  - its verdict, `checked.json`: passed, or failed with its reason. A passed
-    run may carry warnings, each with its code and sentence, which every
-    reader shows beside the run's `finished`. One such warning is a solve
-    whose solver did not converge (`not-converged`,
-    [`translation.md`](translation.md) § 13.8);
-  - when passed, each output's SHA-256, in `outputs.json`, for exactly the
-    outputs the request lists. An output may be a folder, as an artifact
-    type may be ([`workflow.md`](workflow.md) § 2.2), recorded file by file,
-    each by its path from the run, with at least one file.
+These are refused when the request loads:
 
-  It then makes the outputs read-only. It writes its records in the shapes
-  `femkit/programs/documents.py` declares. A check that only exits 0
-  leaves its run `failed` (§ 5.2). How the command ended and what its tool's
-  check found are two facts, in two files. A geometry script that exits 0
-  having made no geometry reads `failed`.
-- **A prepared case's request**, with customizations (not built yet, plan
-  § 4, M8), lists each input, with its SHA-256 and whether it was
-  generated or customized
-  (`{ path = "case.sif", sha256 = "…", origin = "customized" }`), and the
-  steps to run before and after the command (`steps.before`,
-  `steps.after`). Prep refuses an input whose hash differs,
-  `input-changed`. Until then every input is femkit's own text: each
-  input's SHA-256 lies in the folder's `prepared.json`, and a run of an
-  input changed since is refused, `prepared-changed` (§§ 3, 4.1). A
-  request names its environment by name alone. Which install of it a run
-  entered is the run's own record (§ 4, block 8), never a reason to stop
-  ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
+- any other placeholder;
+- an argument to `{python}` or `{zip}`;
+- a `{share:NAME}` that names no file the request takes.
+
+#### What a run takes
+
+What the person brings is copied; what the workflow made is taken
+([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+decision 10).
+
+- **Copied.** An input is a file of the stage folder, copied into each run.
+  Every such file is a real copy, since a link dangles once a folder is
+  synced elsewhere, and an engine may write into a file it continues from.
+- **Taken.** A file another stage made, such as a geometry or a mesh, is
+  taken from that stage.
+  - The request names the stage's folder and the file, never a run of it.
+  - The opener links the file into the run from that stage's newest
+    finished run, when the run starts (§ 4.1).
+  - An older run never stands in
+    ([ADR 0027](../decisions/0027-the-translation.md) decision 9).
+- **Linked.** Each taken file is a symbolic link in the run, relative, so
+  it holds wherever the run folder moves.
+  - It is read in place.
+  - Its SHA-256 is checked against its run's `outputs.json`. That run's
+    check made it read-only when the run finished.
+  - A link read in place is never written over, so a file the stage gives
+    under the same name stands apart from it (below).
+
+An output whose artifact is a folder, such as Elmer's mesh, is taken file
+by file. Each file is recorded in `outputs.json` by its path from the run.
+The run holds the folder as a folder of its own, with a link to each file
+(§ 4.1). How ElmerSolver reads a mesh linked in, and where it writes beside
+it, is [`translation.md`](translation.md) § 14.2's.
+
+**A taken file's name in the run** is fixed by prep and written into the
+request. One rule says it, `documents.in_run`, which the request, the
+opener and the run script share. The run's `shared.json` records it
+(§ 5.1).
+
+- **A placed file** stands under its own name, which its program reads it
+  by, as ElmerSolver reads its mesh as the folder `mesh`. Where the run
+  holds that name already, prep refuses it, `placed-twice`.
+- **A file not placed** stands under its own name. Where the run holds
+  another file of that name, its role in its stage stands before it, as a
+  folder: the share's `linked`. That other file is one of these:
+  - what the stage gives;
+  - an input;
+  - another file the stage takes.
+- So the pass-through, which gives the `mesh.msh` it passes on, takes the
+  script's `mesh.msh` as `given/mesh.msh`, and its program is handed that
+  name ([`workflow.md`](workflow.md) § 2.3).
+
+**A file taken from the run another run took from.** Where a file must come
+from the run another run read, its share lists the folders of the stages
+whose runs lead to it, `takes_from`. Which roles take so is
+[`workflow.md`](workflow.md) § 2.1's (*The run it takes from*).
+
+- The opener reads a run of the first of them, as above.
+- That run's `shared.json` names the run it took of the next, and so on, to
+  a run of the share's own folder.
+- The file is taken from the run so named, never from its stage's newest
+  run.
+
+An Elmer solve's run takes its files this way, its `groups.json` from the
+geometry run its mesh was made from:
+
+```mermaid
+flowchart LR
+  F["the solve's stage folder"] -->|"case.sif and each other input, copied"| R["the solve's run"]
+  C["the conversion's newest finished run"] -->|"mesh and report.json, linked"| R
+  C -.->|"its shared.json names"| M["the mesh run it read"]
+  M -.->|"its shared.json names"| G["the geometry run it read"]
+  G -->|"groups.json, linked"| R
+```
+
+**The run each file was taken from is recorded**, in the run's
+`shared.json` (§ 5.1). So a run says which run it read, however many runs
+that stage has later
+([ADR 0027](../decisions/0027-the-translation.md) decisions 5, 9).
+
+**`--from RUN`** names another run to take from, in place of that stage's
+newest finished run.
+
+- `job launch` and `bash job.sh` pass it on to the opener of each stage
+  that takes from that run's stage (§ 4.2).
+- Any run of it may be named, finished or not. One not finished is a
+  warning, `from-unfinished`. A launch's warning names its state (§ 5).
+- A file taken through it follows from it.
+
+#### `before` and `check`
+
+`before` and `check` are femkit's own programs, run in the same
+environment and the same run as the command.
+
+- **`before` runs before the command.** Where it does not exit 0, the
+  command is not run, and `ended.json` records its status and its reason,
+  *stopped before the command*.
+  - The program writes its own verdict, `before.json`: whether it passed,
+    and its reason, a code and its sentence, as a check's is.
+  - The check then runs, as after any failure.
+  - A solve's groups check is one such program
+    ([`geometry.md`](geometry.md) § 5.1).
+- **`check` is the tool's verdict.** It runs after the command, however
+  the command ended.
+  - It is given the inputs, what the command left, and the command's exit
+    status in `FEMKIT_COMMAND_STATUS`.
+  - So a failed solve's check reads what its engine left, through the
+    engine's parser, and says why it failed: Elmer's log, or the run's
+    messages for an engine whose input is a program
+    ([ADR 0027](../decisions/0027-the-translation.md) decision 11;
+    [`translation.md`](translation.md) § 13.3).
+  - A check never passes a run whose command did not exit 0.
+
+A check writes two records, in the shapes `femkit/programs/documents.py`
+declares:
+
+- its verdict, `checked.json`: passed, or failed with its reason. A passed
+  run may carry warnings, each with its code and sentence, which every
+  reader shows beside the run's `finished`. A solve whose solver did not
+  converge carries one, `not-converged`
+  ([`translation.md`](translation.md) § 13.8);
+- when passed, each output's SHA-256, in `outputs.json`, for exactly the
+  outputs the request lists. An output may be a folder, as an artifact
+  type may be ([`workflow.md`](workflow.md) § 2.2). It is recorded file by
+  file, each by its path from the run, with at least one file.
+
+It then makes the outputs read-only. A check that only exits 0 leaves its
+run `failed` (§ 5.2). How the command ended and what its tool's check found
+are two facts, in two files. So a geometry script that exits 0 having made
+no geometry reads `failed`.
+
+#### A prepared case's request
+
+A prepared case's request, with customizations, lists each input with its
+SHA-256 and whether it was generated or customized
+(`{ path = "case.sif", sha256 = "…", origin = "customized" }`). It lists the
+steps to run before and after the command (`steps.before`, `steps.after`),
+and prep refuses an input whose hash differs, `input-changed`. That is not
+built yet (plan § 4, M8; [`models.md`](models.md) § 8).
+
+Without customizations, every input is femkit's own text. Each input's
+SHA-256 lies in the folder's `prepared.json`, and a run of an input changed
+since is refused, `prepared-changed` (§§ 3, 4.1).
 
 ## 3. Preparing — what `study prep` does for each folder
 
-`study prep` ([`workflow.md`](workflow.md) § 7) is the one command that
-prepares. It prepares each stage folder and each job folder it writes, by
-the steps below, in its plan, before anything is written: the request, its
-files and the machine's record are given, not read from disk. So every
-refusal comes first, and each folder and its prepared files are written
-together: each folder's plan is one `jobs.prepare.Writing`, written whole
-by `jobs.folders.write`, or, into a folder there already, by
-`jobs.prepare.commit`.
+`study prep` is the one command that prepares
+([`workflow.md`](workflow.md) § 7). It prepares each stage folder and each
+job folder it writes, by the steps below.
 
-- A refusal writes nothing. A refusal is a missing statement; a statement
-  that contradicts the record ([`framework.md`](framework.md) § 4); or an
-  input whose hash differs from its request.
-- Everything the record says about the request is shown as a warning, and
-  the folder is prepared as asked.
-- Nothing here probes a machine.
+- **It plans before it writes.** Every step runs in prep's plan, before
+  anything is written. So every refusal comes first.
+- **A refusal writes nothing.** *Its refusals*, below, lists each.
+- **What the record says the machine cannot do is never a refusal.** It is
+  shown as a warning, and the folder is prepared as asked. A missing
+  statement, or one that contradicts the record, is refused
+  ([`framework.md`](framework.md) § 4).
+- **Nothing here probes a machine.**
 
-1. **Request.** For a prepared case (§ 2), refuse an input whose SHA-256
-   differs from the request's (not built yet, plan § 4, M8).
-2. **Machine.** **The folder's own copy of its machine's record**,
-   `machine.toml`, is the record every later prep and run of the folder
-   reads. So what a folder was prepared for never changes under it. This is
-   the person's earlier rule: the copy is taken at the first prep, and no
-   probe since changes it.
-   - The machine is the one `--machine` names, and its run folder is the
-     one its path names (§ 1). Without `--machine`, it is `local`, this
-     machine's own record, `<config>/machine.toml`, when no record of
-     another machine is in `<config>/machines/`. When one is, the prep is
-     refused, `machine-unchosen`, and lists every record with the
-     `--machine` line for each. Being asked costs one flag; preparing for
-     the wrong machine costs a queue wait.
-   - A folder's first prep takes its copy from that machine's record. A
-     later prep of the folder reads the copy. Another machine is another
-     run folder (§ 1), never another copy in the same folder. A run folder
-     whose copy names another machine than the record `--machine` names
-     here is refused, `machine-differs`, naming both (§ 1).
-   - A machine with no record, `local` included, is refused, naming
-     `job probe --write`.
-   - A record, or a copy, that does not load is refused with its reason. It
-     is never replaced by the next source.
-   - A record of this machine that is `stale` (§ 9.3) is refused at a
-     prep that takes it. A prep that reads the copy asks nothing more of
-     the record.
-   - **Which record each step reads.** What runs reads the copy: the
-     refusals of step 3, the scripts of step 6. What is only shown reads
-     the machine's newest record: the environments of step 4 and the fit
-     of step 5. So a folder prepared before an environment was rebuilt, or
-     before the machine was probed again, says what the machine holds now,
-     and runs what it was prepared for. That is not built yet (plan § 4,
-     J): today every step, the scripts of step 6 included, reads the
-     record this machine keeps of the folder's machine, by its name, else
-     its own record where it names the same machine, and refuses it when
-     `stale`; it reads the copy only where this machine keeps neither.
-3. **Statements.** Each of these is refused, naming what to state:
-   - a resource § 2 requires that is stated nowhere, or is mis-spelled;
-   - with a scheduler: a record that lists no queues, naming the probe that
-     renews it; no queue named; or a (partition, QOS) pair that is not one
-     of the record's `queues`. The refusal lists the record's queues, with
-     the request's fit on each;
-   - a record whose `activation.preamble` or `activation.command` is unset;
-   - `one_process` with `ranks` other than 1.
-4. **Environment.** This step looks at the environment each stage's
-   request names: the one its job uses of its tool's family (§ 1.3). It
-   chooses none itself. It reads the newest record's `environments`, which is
-   `env list` on that machine as of the record's `measured` time (§ 9.1),
-   and observes each environment's state there from the facts it records.
-   Each of these is a warning:
-   - the environment is not installed there, with the command that installs
-     it;
-   - it is in a state other than `ready`;
-   - for a stage that asks for GPUs, its environment is not GPU-qualified
-     (`passed`, [`envs.md`](envs.md) § 6.5).
+Step 2 runs once for the whole prep, as its machine step
+([`workflow.md`](workflow.md) § 7, step 5). The other steps run for each
+folder, in its folder writing, step 6 there. Step 4 is a stage folder's
+alone, and step 5 a job folder's alone.
 
-   Each warning names what settles it on that machine: the observed state's
-   own next steps from the environment table ([`envs.md`](envs.md) § 2.2),
-   or `env validate NAME --gpu` on a GPU node. When the record could not
-   list environments, nothing is said. The run script stops, saying so, if
-   the environment is not there (§ 4). Whether an environment was built for
-   another platform than a partition's nodes is shown with the scheduler's
-   targets (plan § 4, M4).
-5. **Fit.** This step shows how each job's request sits on the record, since
-   one node must hold all of it.
-   - With a scheduler, it goes node group by node group of the named
-     partition. It shows how many nodes hold the whole request, of how many,
-     as a share never rounded to none or all. The whole request is
-     `ranks × threads` cores, the memory, and the GPUs, counted whatever
-     their type. It shows every limit of the queue the request is over, with
-     its numbers. When no node holds the request, it shows which node groups
-     lack what, each lack once.
-   - Without a scheduler, it shows the `host`.
+#### Step 1 · Request
 
-   A limit the record does not state, or states as `unlimited` or
-   `unknown`, is not counted. A misfit is a warning. The request is never
-   changed, and the scheduler's answer at submission is shown.
-6. **Render.** Write each stage's `run.sh` (§ 4), and each job's `job.sh`
-   (§ 4.2) and, for a scheduler, its `submit.sh` (§ 4.4; its header, from
-   its kind's, not built yet: plan § 4, M4). Each uses the request, the copy's facts and its `settings`
-   (§ 9).
-7. **Commit.** Take the record's copy, on a prep that takes it (step 2).
-   Write each stage folder's zip (§ 1.1). Write the scripts.
-   Then write `prepared.json`, last. It holds:
-   - the machine's name;
-   - `request`, the SHA-256 of the request as prepared;
-   - the environment, by its name;
-   - the resolved resources;
-   - the SHA-256 of each other file a run copies from the folder: each
-     input, the run script and the zip; and of `machine.toml`. The opener
-     checks each run's copies against them (§ 4.1);
-   - the job that holds it.
+For a prepared case (§ 2), prep refuses an input whose SHA-256 differs from
+the request's, `input-changed` (not built yet, plan § 4, M8).
 
-   `prepared.json` is the one record of a folder's preparation. A stage's
-   record holds none of it ([`workflow.md`](workflow.md) § 4).
+#### Step 2 · Machine
 
-Preparing again writes the scripts again, and copies femkit's files as they
-are now. Earlier runs keep the copies they ran, and each keeps its copy of
-`prepared.json` (§ 4.1). A prepared folder runs what it was prepared with: a
-femkit update changes nothing in it until a prep.
+**The machine** is the one `--machine` names. Without `--machine`, it is
+the machine whose run folder of the study keeps a copy naming this
+machine's identity (§ 1). With none such, it is `local`, this machine's own
+record, `<config>/machine.toml`, where no record of another machine is in
+`<config>/machines/`. Where a record of another machine is there, prep is
+refused, `machine-unchosen`, and lists every record with the `--machine`
+line for each. Being asked costs one flag; preparing for the wrong machine
+costs a queue wait.
 
-**A finished stage's programs are refreshed; the stage stays** (the person,
-2026-12-11: newer femkit code reaches a finished stage only when the person
-asks). Prep uses a finished stage as it is (§ 5.5, `use`), and refreshes
-its programs to femkit's current code: its zip, of the programs and the
-modules its own request names; its run script, rendered from that request for the machine
-and the environment its `prepared.json` names, as prep renders every run
-script; and its `prepared.json`, recording both new SHA-256s. The run
-script and the programs it runs are one piece of femkit's code in two
-files, so they are refreshed together and always fit. Nothing else of its
-folder is written: its request, its inputs, its machine's copy, its record
-and its stage ID stay, and each earlier run keeps its own copy of the zip,
-the run script and `prepared.json`, so its history stands. A stage whose
-request names a program or a module femkit holds no more, or whose run
-script can no longer be written from its request, is left as it is, zip and
-run script together. A refreshed stage runs the newer code only once its job is
-launched with `--cold`, which runs it again (§ 5); a plain launch keeps it.
-Where the stage's folder holds that newer code, its state, `refreshed`,
-offers its job's launch with `--cold` (§ 5.5). [`framework.md`](framework.md) § 5.1
-maps `prepared.json` beside every other fingerprint.
+**The record prep reads** depends on how its run folder is found.
 
-| refusal | kind · code | subject |
-|---|---|---|
-| no machine named while another machine's record is present | `Unstated` · `machine-unchosen` | `--machine`; next: one prep with `--machine NAME` for each record |
-| `--machine` names no record there is | `UsageError` · `no-record` | `--machine`; next: `job machines`, `job probe --write` |
-| a run folder whose copy of its machine's record names another machine than the record `--machine` names here (§ 1) | `Refused` · `machine-differs` | the run folder: both machines |
-| the machine `local` has no record: there is no `<config>/machine.toml` | `Unstated` · `no-record` | `local`; next: `job probe --write` |
-| a record or the copy does not load | `DefinitionError` · its own | the file |
-| a record that is `stale` (§ 9.3), at a prep that takes it | `Refused` · `stale` | the record; next: what its state allows |
-| a statement missing or mis-spelled | `Unstated` · `resource-unstated`, or `UsageError` | the key |
-| no queue, or a queue the record does not list | `Unstated` · `queue-unstated`, `Refused` · `queue-unknown` | `partition`, `qos` |
-| the record's activation unset | `Unstated` · `setting-unset` ([`config.md`](config.md) § 3.2) | the first setting unset. Next: `config init`, which asks for the activation |
-| `ranks > 1` in an environment on no MPI | `Refused` · `no-mpi` | `resources.ranks`: only an environment whose toolchain has an MPI starts several ranks ([`envs.md`](envs.md) § 3.3) |
-| the record names a manager femkit has no kind file for | `Unstated` · `manager-unknown` | the record. Next: `job probe --write` |
-| the record's activation command has no form in its manager's kind | `UsageError` · `activation-unusable` ([`envs.md`](envs.md) § 3.8) | `activation.command`. Next: each of the kind's forms, by `config set` on that machine, then `job probe --write` |
-| `one_process` with `ranks` other than 1 | `Refused` · `one-process` | `resources.ranks` |
-| on a machine with a scheduler, a job whose stages' tables name different queues, which one header cannot hold (§ 1.2; not built yet: plan § 4, M4) | `Refused` · `queue-differs` | the study's tables, each with its queue |
-| an input whose hash differs | `Refused` · `input-changed` | the input; next: `study prep`. This holds for a prepared case (plan § 4, M8) |
-| a file taken under a fixed name its program reads it by, `placed`, that the run holds already: what the stage gives, an input or another taken file (§ 2) | `UsageError` · `placed-twice` | the taken file |
-| no environment, program or scheduler kind of that name | `UsageError` · `no-such-environment`, `no-such-program`, `no-such-kind` | the key |
-| a stage that asks for GPUs, whose tool's family has no GPU environment (§ 1.3) | `UsageError` · `no-such-environment` | the family; next: `env list` |
-| a lock held | `Busy` | the folder's lock (§ 5) |
+- **For a run folder whose copy names this machine's identity** (§ 1),
+  found so or named by `--machine`, prep reads the record of its machine's
+  name, where this machine keeps one. Where it keeps none, prep reads this
+  machine's own record, where that names the same identity, and the run
+  folder's copy otherwise.
+- **For any other run folder**, prep reads the record of its machine's
+  name. Where there is none, prep is refused, `no-record`.
+  - For a machine `--machine` names, the refusal names `job machines`, and
+    `job probe --write --name NAME` on that machine, with no `--name` for
+    `local` (§ 9.3).
+  - For `local`, chosen without `--machine`, it names the steps that write
+    the record: `config init` while its activation is unset, then
+    `job probe --write`.
+
+The record is held to these:
+
+- A record, or a copy, that does not load is refused with its reason. It
+  is never replaced by the next source. For a run folder found by its
+  identity, this machine's own record that does not load is passed over
+  for the copy: its refusal there is not built yet (plan § 4, J).
+- A record of this machine that is `stale` (§ 9.3) is refused, where prep
+  reads it from its file. A prep that reads the copy asks nothing more of
+  the record.
+- A run folder whose copy names another machine than the record prep
+  reads is refused, `machine-differs`, naming both (§ 1).
+- The record must state its activation, `activation.preamble` and
+  `activation.command`, and name a manager kind femkit has. Otherwise prep
+  is refused, `setting-unset` or `manager-unknown`.
+
+**The folder's own copy of its machine's record**, `machine.toml`, is
+taken at the folder's first prep, from the record prep reads. No later
+prep or probe changes it
+([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+decision 14). Another machine is another run folder (§ 1), never another
+copy in the same folder. These read the copy, as the record of the
+machine the folder is for:
+
+- a launch, which refuses a job prepared for another machine,
+  `not-this-machine`, and reads its scheduler kind from it (§ 5);
+- each run, whose opener checks the copy unchanged against
+  `prepared.json`;
+- each next step femkit composes for a folder, which carries the machine
+  the folder was prepared for where that is another machine (§ 1);
+- every command that takes the machine, which holds the run folder to it
+  (§ 1).
+
+**Which record each step reads.** The steps whose outcome runs read each
+folder's own copy: the refusals of step 3, and the scripts of step 6 with
+the activation and the manager they enter by. The steps whose outcome is
+only shown read the machine's newest record: the environments of step 4
+and the fit of step 5.
+So a folder prepared before an environment was rebuilt, or before the
+machine was probed again, says what the machine holds now, and runs what
+it was prepared for. That split is not built yet (plan § 4, J): every step
+reads the record above.
+
+#### Step 3 · Statements
+
+Each of these is refused:
+
+- a resource table the study lacks for a stage's kind,
+  `resource-unstated`;
+- `one_process` with `ranks` other than 1, `one-process` (§ 1.1);
+- a scheduler kind femkit does not know, `no-such-kind`;
+- with a scheduler, a job's `wall` or `memory` stated nowhere,
+  `resource-unstated`;
+- with a scheduler, no queue named, or a record that lists no queues,
+  `queue-unstated`. The latter names the probe that renews the record;
+- with a scheduler, a (partition, QOS) pair that is not one of the
+  record's `queues`, `queue-unknown`. The refusal lists the record's
+  queues, with the request's fit on each.
+
+A resource spelt otherwise than § 2 says is refused before, when the
+study's file does not load, `unloadable` ([`workflow.md`](workflow.md)
+§ 7). Without a scheduler, prep says of a job's memory and queue that they
+are not read, `not-read`.
+
+#### Step 4 · Environment
+
+This step looks at the environment each stage's request names: the one
+its job uses of its tool's family (§ 1.3). It chooses none itself. It reads
+the record's `environments`, which is `env list` on that machine as of the
+record's `measured` time (§ 9.1). It observes each environment's state
+there from the facts the record holds. Each of these is a warning:
+
+- the environment is not installed there, `not-installed`, with the
+  command that installs it;
+- it is in a state other than `ready`, `not-ready`;
+- for a stage that asks for GPUs, its environment is not GPU-qualified,
+  `not-gpu-qualified` ([`envs.md`](envs.md) § 6.5).
+
+Each warning names what settles it on that machine: the observed state's
+own next steps from the environment table ([`envs.md`](envs.md) § 2.2), or
+`env validate NAME --gpu` on a GPU node.
+
+- Where the record could not list environments, nothing is said.
+- Where the record is this machine's, an environment whose state here now
+  differs from the record's is said, `record-environments`, with the probe
+  that renews the record.
+- The run script stops, saying so, if the environment is not there (§ 4).
+- Whether an environment was built for another platform than a
+  partition's nodes is shown with the scheduler's targets (not built yet,
+  plan § 4, M4).
+
+#### Step 5 · Fit
+
+This step shows how each job's request sits on the record, since one node
+must hold all of it.
+
+- **With a scheduler**, it goes node group by node group of the named
+  partition. It shows how many nodes hold the whole request, of how many,
+  as a share never rounded to none or all.
+  - The whole request is `ranks × threads` cores, the memory, and the
+    GPUs, counted whatever their type.
+  - It shows every limit of the queue the request is over, with its
+    numbers, `over-queue`.
+  - Where no node holds the request, it shows which node groups lack what,
+    each lack once, `fits-no-node`.
+- **Without a scheduler**, it shows the `host`. A request for more cores
+  or GPUs than the host has is a warning, `over-host`.
+
+A misfit is a warning, and the request is never changed. A limit the
+record does not state, or states as `unlimited` or `unknown`, is not
+counted ([`framework.md`](framework.md) § 4).
+
+#### Step 6 · Render
+
+Prep renders each stage's `run.sh` (§ 4), and each job's `job.sh` (§ 4.2)
+and, on a machine with a scheduler, its `submit.sh` (§ 4.4). Each is
+rendered from its request and the record step 2 reads (§ 9):
+
+- a `run.sh` from the machine's name, its scheduler's kind, its identity,
+  its manager and its `settings`;
+- a `job.sh` and a `submit.sh` from the machine's name, its scheduler's
+  kind and its identity.
+
+Rendering holds to these:
+
+- `submit.sh` is written without its scheduler's header, which is not
+  built yet (plan § 4, M4). Prep says so, `no-header`.
+- A run script enters its environment by the record's activation, with the
+  manager it names (§ 4, block 7). An activation command that has no form
+  in its manager's kind is refused, `activation-unusable`.
+- A stage that asks for more than one rank, in an environment on no MPI,
+  is refused, `no-mpi`. Only an environment whose toolchain has an MPI
+  starts several ranks ([`envs.md`](envs.md) § 3.3).
+
+#### Step 7 · Commit
+
+Each folder's plan is one `jobs.prepare.Writing`: its request, and the
+files prep writes beside it:
+
+- the record's copy, on the folder's first prep (step 2);
+- for a stage, femkit's zip (§ 1.1) and its run script;
+- for a job, its `job.sh` and, with a scheduler, its `submit.sh`;
+- `prepared.json`, last.
+
+A new folder is written whole, with its request and its inputs, by the one
+writer, `jobs.folders.write` (§ 1.1). Into a folder there already,
+`jobs.prepare.commit` writes its request first, then these, in this order.
+
+`prepared.json` is the one record of a folder's preparation. A stage's
+record holds none of it ([`workflow.md`](workflow.md) § 4). Its fields are
+[`../formats/jobs.md`](../formats/jobs.md)'s:
+
+- the machine;
+- the resolved resources;
+- the SHA-256 of the request as prepared, and of each other file prep
+  wrote or a run copies;
+- for a stage, its environment and its job.
+
+The opener checks each run's copies against it (§ 4.1).
+[`framework.md`](framework.md) § 5.1 maps it beside every other
+fingerprint.
+
+#### Preparing again
+
+Preparing again a job folder whose job does not go (§ 1.2), or a stage
+folder whose task is `prepare` (§ 5.5), writes its request and its
+prepared files again, where any of them differs from what this prep makes:
+a stage's zip, made again from femkit's code (§ 1.1), and its scripts. A
+finished stage is used as it is, below.
+
+- Earlier runs keep the copies they ran, and each keeps its copy of
+  `prepared.json` (§ 4.1).
+- So a prepared folder runs what it was prepared with. A femkit update
+  reaches it only through a prep.
+
+#### A finished stage refreshed
+
+Prep uses a finished stage as it is (§ 5.5, `use`), and refreshes its
+programs to femkit's current code:
+
+- its zip, of the programs and the modules its own request names;
+- its run script, rendered from that request for the machine, by the
+  record step 2 reads, and for the environment its `prepared.json` names,
+  as prep renders every run script;
+- its `prepared.json`, recording both new SHA-256s.
+
+The run script and the programs it runs are one piece of femkit's code in
+two files, so they are refreshed together and always fit.
+
+- **Nothing else of its folder is written.** These stay:
+  - its request and its inputs;
+  - its machine's copy;
+  - its record and its stage ID.
+
+  Each earlier run keeps its own copy of the zip, the run script and
+  `prepared.json`, so its history stands.
+- **A stage is left as it is**, zip and run script together, where one of
+  these holds:
+  - its request or its `prepared.json` does not read;
+  - its request names a program or a module femkit holds no more;
+  - its run script can no longer be written from its request.
+- **A refreshed stage runs the newer code only once its job is launched
+  with `--cold`**, which runs it again (§ 5). A plain launch keeps it.
+- **Its state says so.** Where the stage's folder holds that newer code,
+  its state, `refreshed`, offers its job's launch with `--cold` (§ 5.5;
+  [ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
+
+#### Its refusals
+
+| refusal | kind · code | subject | next step |
+|---|---|---|---|
+| Two run folders of the study name this machine's identity, and no machine is named. | `Unstated` · `machine-unchosen` | `--machine` | The command again, with `--machine` for each. |
+| No machine is named, and a record of another machine is there. | `Unstated` · `machine-unchosen` | `--machine` | The command again, with `--machine` for each record. |
+| `--machine` names no record there is. | `UsageError` · `no-record` | `--machine` | `job machines`, then `job probe --write --name NAME` on that machine, with no `--name` for `local`. |
+| This machine has no record of its own, `<config>/machine.toml`. | `Unstated` · `no-record` | `local` | `config init` while its activation is unset, then `job probe --write`. |
+| A record, or a copy, does not load. | `DefinitionError` · `definition-invalid` | The file. | None: for a record of another schema version, its sentence names the probe that rewrites it. |
+| This machine's record, read from its file, is `stale` (§ 9.3). | `Refused` · `stale` | The record. | What its state allows. |
+| A run folder's copy names another machine than the record prep reads (§ 1). | `Refused` · `machine-differs` | The run folder. | `job machines`. |
+| The record's activation is unset. | `Unstated` · `setting-unset` ([`config.md`](config.md) § 3.2) | The first setting unset. | `config init` on that machine, which asks for it, then `job probe --write`. |
+| The record names a manager femkit has no kind file for. | `Unstated` · `manager-unknown` | The record. | `job probe --write`. |
+| The record names a scheduler kind femkit does not know. | `UsageError` · `no-such-kind` | The kind. | None. |
+| The study has no resource table for a stage's kind. | `Unstated` · `resource-unstated` | The table. | `project check`. |
+| With a scheduler, a job states no `wall` or no `memory`. | `Unstated` · `resource-unstated` | The key. | None. |
+| With a scheduler, a job names no queue. | `Unstated` · `queue-unstated` | `resources.partition` | None. |
+| With a scheduler, the record lists no queues. | `Unstated` · `queue-unstated` | `resources.partition` | `job probe --write`. |
+| A job names a queue the record does not list. | `Refused` · `queue-unknown` | `resources.partition`, or `resources.qos` where the partition is listed. | None. |
+| A request states `one_process` with `ranks` other than 1. | `Refused` · `one-process` | `resources.ranks` | None. |
+| A stage asks for more than one rank in an environment on no MPI. | `Refused` · `no-mpi` | `resources.ranks` | None. |
+| The record's activation command has no form in its manager's kind. | `UsageError` · `activation-unusable` ([`envs.md`](envs.md) § 3.8) | `activation.command` | Each of the kind's forms, by `config set` on that machine, then `job probe --write`. |
+| With a scheduler, a job's stages' tables name different queues (§ 1.2). | `Refused` · `queue-differs` | The study's tables. | None. |
+| A prepared case's input's hash differs. | `Refused` · `input-changed` | The input. | `study prep`. |
+| A file taken under its fixed name, `placed`, is a name the run holds already (§ 2). | `UsageError` · `placed-twice` | The role it is taken for. | None. |
+| No environment or program has that name. | `UsageError` · `no-such-environment`, `no-such-program` | The name. | `env list`, for an environment. |
+| A stage asks for GPUs, and its tool's family has no GPU environment (§ 1.3). | `UsageError` · `no-such-environment` | The family. | `env list`. |
+| A lock prep takes is held. | `Busy` · `held` | The project, or a folder prep writes. | The commands that end its hold ([`core.md`](core.md) § 5). |
+
+- `queue-differs` is not built yet (plan § 4, M4).
+- `input-changed` is not built yet (plan § 4, M8).
 
 A stage folder that a job going holds is never prepared: prep leaves it to
 that job (§ 5.5).
@@ -2505,5 +2736,5 @@ To prepare jobs on a workstation for a cluster:
   declares. That file is the one home of those words: `job machines` keeps
   no second set of its own.
 - Each folder of a study's run folder keeps a copy of the record it was
-  prepared for, taken at its first prep, and its runs read that copy;
-  which record each step of prep reads is § 3, step 2's.
+  prepared for, taken at its first prep. What reads that copy, and which
+  record each step of prep reads, is § 3, step 2's.

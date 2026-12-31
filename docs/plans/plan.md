@@ -369,7 +369,13 @@ has not given yet; such an item is built only after it.
       - a run folder found, on the machine it was prepared for, by that
         machine's identity, whatever its record is named there, so a study
         prepared for a cluster and copied there is that cluster's run
-        folder, and no second one is made (`jobs.md` § 1).
+        folder, and no second one is made (`jobs.md` § 1);
+      - newer femkit code reaching a finished stage only when the person
+        asks: prep refreshes its programs, and they run only once its job
+        is launched with `--cold` (`jobs.md` § 3);
+      - every command given its environment's own `python` by `{python}`,
+        never a `python` found on `PATH`, where a site's `python` can stay
+        first after an activation (`jobs.md` § 2).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -1070,12 +1076,16 @@ and the build goes by it, each module's tests first.
   door and asks it (`jobs.md`).
 - **Which record each step of prep reads** (`jobs.md` § 3, step 2): what
   runs reads the run folder's copy of the machine's record — the refusals
-  of step 3, the scripts of step 6; what is only shown reads the machine's
+  of step 3, the scripts of step 6 with the activation and the manager
+  they enter by; what is only shown reads the machine's
   newest record — the environments of step 4 and the fit of step 5. Today
   every step reads the newest record this machine keeps of the folder's
   machine, the scripts included, and the copy only where it keeps none; so
   a probe since a folder's first prep changes the scripts a later prep
   writes.
+- **This machine's own record refused where it does not load**, for a run
+  folder found by its identity (`jobs.md` § 3, step 2): prep passes over it
+  and reads the run folder's copy.
 - **The job's fit naming each stage that asks less than the job holds**,
   whose share of the job's cores and GPUs sits idle while it runs
   (`jobs.md` § 1.2): prep's fit holds the job's request to the machine's
@@ -1290,6 +1300,8 @@ tables name two queues is refused at prep (`queue-differs`, `jobs.md` § 3), whe
 the earlier tool sends each group alone — whether such a case's job is
 split where its queues differ.
 
+- Prep showing, with the scheduler's targets, an environment built for
+  another platform than a partition's nodes (`jobs.md` § 3, step 4).
 - A proof is per machine (`models.md` § 6.3): another machine's proofs are
   those its record carries, beside its environments' fingerprints.
 - Each engine told its wall through its own channel, with a slack, as the
