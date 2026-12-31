@@ -353,9 +353,12 @@ has not given yet; such an item is built only after it.
         observables part (`models.md` § 5.2);
       - a command on a whole project named `project …`, whichever package
         declares it (`models.md` § 11.1);
-    - the translation's own decision: a parser's reading of its run is one
-      pass, `progress`, which its status ends and the monitor runs, so the
-      monitor has no reader of its own (`translation.md` § 13.3);
+    - the translation's own decisions:
+      - every property's `body` row of a map stating its placeholder always,
+        ready before any study needs it (`translation.md` § 6.2);
+      - a parser's reading of its run is one pass, `progress`, which its
+        status ends and the monitor runs, so the monitor has no reader of
+        its own (`translation.md` § 13.3);
     - the workflow's own decisions:
       - the stage folders no current case uses, and the job folders that
         hold no stage the study still makes, listed, and femkit removing
@@ -758,7 +761,12 @@ reaches read against its code by the review with nothing left differing.
     it;
   - the `unreadable` warning of a stage folder whose `stage.json` does not
     read offering `job status` of its folder as its next step
-    (`workflow.md` § 7).
+    (`workflow.md` § 7);
+  - an engine held to the formulations its `engine.toml` lists, among the
+    engines that can solve a study and at `study prep --engine`
+    (`translation.md` § 5): `solvers` checks only the route to the mesh,
+    and the match looks up the formulation's map unchecked, so such an
+    engine fails there instead of being refused.
 - **The geometry and mesh folders, left**: each stage program's argument
   order held to the roles its stage kind, mesher or converter declares,
   which it unpacks by position today; `mesh/view`, each mesh's copy
