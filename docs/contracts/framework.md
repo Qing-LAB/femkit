@@ -777,7 +777,7 @@ with its reason and its check.
   - **The status of a loop the engine runs**, in
     `programs/engines/parsing.py`, codes the same rows again from each
     set's run-status record, so the run's check names a set short of done
-    in a run of sets' words ([`translation.md`](translation.md) § 12.5). A
+    in a run of sets' words ([`translation.md`](translation.md) § 13.4). A
     basic test holds the run door's word for each set of such a run to the
     set the check names.
   - **The stage programs' install document** names a prefix's manifest's

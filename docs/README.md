@@ -357,8 +357,8 @@ Moving or merging a document is a review, not a file move:
   and a change's impact.
 - [`contracts/translation.md`](contracts/translation.md) — how the person's
   engine-neutral files become one engine's instructions, and how each
-  engine's run and results are read back: the keys, each engine's map and
-  route, and each line's outcome — written, or `unsupported` with the
+  engine's run and results are read back: the keys, each engine's map, and
+  each line's outcome — written, or `unsupported` with the
   engine's reason; the writer input, each value in the engine's units with
   its origin; the engine's grammar and the form it returns, rendered with
   each value's origin above its line and checked; each engine's parser and
