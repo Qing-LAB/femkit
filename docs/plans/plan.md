@@ -376,10 +376,12 @@ has not given yet; such an item is built only after it.
     - `stages/carry.py`;
     - `programs.toml`'s timing of a definitions run.
 
-    The second is notes loose about what their code reads, such as
-    `meshers/given.toml`'s "the geometry's groups": the pass-through maps
-    the promised groups its recipe document hands it, never the geometry's
-    `groups.json`.
+    The second is notes loose about what their code reads. Among them:
+    - `meshers/given.toml`'s "the geometry's groups": the pass-through maps
+      the promised groups its recipe document hands it, never the
+      geometry's `groups.json`;
+    - the description of `by_role` in `definitions/stages.py`, which names
+      the read and the observe kinds, where the translate kind is so too.
     M.
 
 **The translation, the rest (T)**
@@ -735,12 +737,16 @@ reaches read against its code by the review with nothing left differing.
     with its page words and icon (`models.md` § 11.2);
   - where each material was found, the project's or the library's, with the
     dataset and its source, in every run's log and in every result
-    (`materials.md` § 4; ADR 0014 decision 3).
+    (`materials.md` § 4; ADR 0014 decision 3);
+  - the load check of `stages.toml` refusing a solve source on a kind that
+    no solve comes before (`workflow.md` § 2.1).
 - **The geometry and mesh folders, left**: each stage program's argument
   order held to the roles its stage kind, mesher or converter declares,
   which it unpacks by position today; `mesh/view`, each mesh's copy
   ParaView opens (ADR 0016 decision 15), its format chosen by measurement,
-  written by Gmsh's mesher and declared in `artifacts.toml`.
+  written by Gmsh's mesher and declared in `artifacts.toml`. Netgen's mesh,
+  `mesh/netgen-vol`, declares no `opened`: whether Netgen's mesher writes
+  a copy too is the person's question when the item is built.
 - **The workflow's documents, left**: the format pages rendering the rows
   of `stages.toml`, `artifacts.toml`, `programs.toml` and the meshers' and
   converters' files and each engine's route, so `workflow.md` §§ 2.1–2.3's

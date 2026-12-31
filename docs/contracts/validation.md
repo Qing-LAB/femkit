@@ -296,7 +296,7 @@ decision 6).
   two tools. One reads Gmsh's `mesh/msh-2.2` and `geometry/groups`, in
   `gmsh`. The other reads Netgen's `mesh/netgen-vol`, its report,
   `mesh/report`, the one home of each group's regions in it
-  ([`workflow.md`](workflow.md) § 2.2), and `geometry/groups`, in
+  ([`mesh.md`](mesh.md) § 3.1), and `geometry/groups`, in
   `ngsolve`. Neither reads the region map, `mesh/regions`: a group's
   dimension is the geometry's, and its elements are the mesh's.
 - **What it measures**, the same in both tools:

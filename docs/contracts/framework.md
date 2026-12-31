@@ -53,7 +53,7 @@ cites to one that exists ([`testing.md`](testing.md) § 3).
 | `femkit/core/` | what every package builds on: schemas, directories, persistence, locks, event logs, state machines, processes, errors, issues, next steps and their help, units, the message renderer, the command line's spelling, what a read rests on, a Python file read without running it | core | [`core.md`](core.md) § 1 |
 | `femkit/core/operations.py` | the operation types: an operation's declaration, its request, its answer and its context | core | [`api.md`](api.md) § 2 |
 | `femkit/data/` | the shipped definitions, each type's files listed once by the catalogue | data | [`definitions.md`](definitions.md) §§ 1, 2 |
-| `femkit/data/converters/` | each converter, a tool of a route | data | [`mesh.md`](mesh.md) § 3 |
+| `femkit/data/converters/` | each converter, a tool of a route | data | [`mesh.md`](mesh.md) § 3; [`workflow.md`](workflow.md) § 2.3 |
 | `femkit/data/engines/`, and below | each engine's folder: its `engine.toml` and its map of each formulation it solves | data | [`translation.md`](translation.md) §§ 3, 6, 11 |
 | `femkit/data/environments/` | each family of environments' definition | data | [`envs.md`](envs.md) § 3 |
 | `femkit/data/formulations/` | each formulation family, with femkit's convention | data | [`models.md`](models.md) § 4 |
@@ -61,7 +61,7 @@ cites to one that exists ([`testing.md`](testing.md) § 3).
 | `femkit/data/jobs/` | the run layer's tables: where each tool runs, and every file of a stage folder, a job folder and a run | data | [`jobs.md`](jobs.md) §§ 1.1, 1.3 |
 | `femkit/data/managers/` | each kind of environment manager | data | [`envs.md`](envs.md) § 3 |
 | `femkit/data/materials/`, and below | femkit's shipped materials, copied into a new projects root's library | data | [`materials.md`](materials.md) § 4 |
-| `femkit/data/meshers/` | each mesher, the mesh stage's tool | data | [`mesh.md`](mesh.md) § 1; [`workflow.md`](workflow.md) § 2 |
+| `femkit/data/meshers/` | each mesher, the mesh stage's tool | data | [`mesh.md`](mesh.md) § 1; [`workflow.md`](workflow.md) § 2.3 |
 | `femkit/data/project/` | a project's layout: its folders, who writes each and what each holds | data | [`projects.md`](projects.md) § 4 |
 | `femkit/data/schedulers/` | each scheduler kind | data | [`jobs.md`](jobs.md) § 7 |
 | `femkit/data/states/` | every state machine, one closed table each | data | § 3; [`core.md`](core.md) § 7 |
