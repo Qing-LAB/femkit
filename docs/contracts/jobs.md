@@ -4,36 +4,84 @@
 **Status:** current; what is not built yet is marked so
 **Authority:** the run layer, whole: how a case runs
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-decision 1). It owns the one table of where each tool runs; a study's run
-folder for a machine; folder writing, which turns a stage into its stage
-folder; a stage's request and its preparation; the job folder and
-`job.sh`; the run script, the opener and a run's records; a run's, a
-stage's and a job's state; the jobs launched from this machine; how femkit
-uses a scheduler; and machine records and the probe. It reads the design
-layer ([`workflow.md`](workflow.md)) and changes nothing in it.
+decision 1). It reads the design layer and changes nothing in it. This
+contract decides:
+
+- a study's run folder for a machine, and the one object every read of it
+  goes through;
+- folder writing, which turns a stage into its stage folder, and the one
+  zip of femkit's programs;
+- the one table of where each tool runs;
+- a study's jobs;
+- a stage's request and a job's, and their preparation;
+- the run script, the opener, `job.sh` and the monitor;
+- a run's records, and the one test of a job going;
+- launching a job, and the jobs launched from this machine;
+- a run's, a stage's and a job's state, and a run of sets;
+- the run layer's commands;
+- what each part of a scheduler kind declares, and its readers;
+- machine records, the probe, and how a record is carried to another
+  machine.
+
+Other documents decide these:
+
+- the design layer, what a study's stages are:
+  [`workflow.md`](workflow.md);
+- turning a model into solver input, and each engine's parser:
+  [`translation.md`](translation.md);
+- the chain from the person's files to their runs, and its two layers:
+  [`framework.md`](framework.md) § 7;
+- a request and a machine's record, each shown and never a veto:
+  [`framework.md`](framework.md) § 4;
+- a state observed, never stored: [`framework.md`](framework.md) § 3;
+- the form of a state table: [`core.md`](core.md) § 7;
+- locks: [`core.md`](core.md) § 5;
+- plan and apply, and the options every command has: [`api.md`](api.md)
+  §§ 3, 4.2;
+- the fields of each record: [`../formats/jobs.md`](../formats/jobs.md)
+  and [`../formats/machines.md`](../formats/machines.md);
+- `config.toml`'s activation: [`config.md`](config.md) § 3.1;
+- an environment's state, its family, the clean start, `doctor` and
+  `env bootstrap`: [`envs.md`](envs.md) §§ 2.1, 3.5, 5, 7.2, 7.3;
+- a scheduler kind among femkit's definitions:
+  [`definitions.md`](definitions.md) § 6;
+- the test tiers: [`testing.md`](testing.md).
 
 ## The short version
 
 | rule | § |
 |---|---|
-| **The run layer is how a case runs.** It reads each stage the design layer makes, and decides where the stage runs, on which machine, in which job and with what resources. It never changes a stage, its record or what it takes | 1 |
-| **A machine, once set, never changes.** A study prepared for a machine has its own run folder, `runs/<study>/<machine>/`. A second machine is a second run folder. The study's run folder is what you copy | 1, 3 |
-| **One opened run folder.** Every read of a run folder goes through one object. It finds the stage and job folders by the layout's forms, reads each record once, and holds each state once observed | 1, 5.5 |
-| **One table says where every tool runs**: a family of environments, by its name, or `engine`, the family of the engine the study is prepared for. A family is the environments one definition makes: its plain environment, and its GPU environment where it has one. Nothing else says where a tool runs. **A job uses one environment of each family**: its GPU environment where a stage of the job in that family asks for GPUs, else its plain one | 1.3 |
-| **Two jobs**: the study's geometry job, and one job for each case, named by its label and its engine (`size-0.05m-elmer`). A job's folder holds `job.sh`, which runs its stages' run scripts in order. `bash job.sh` in it runs the job with no femkit installed. `femkit job launch` starts the same script; submitting it to a scheduler, through a thin `submit.sh`, is not built yet (plan § 4, M4) | 1.2, 4.2, 4.4 |
-| **Decided at prep.** `study prep` is the one command that prepares. It writes each stage's request and each job's request from the study's tables; a job's scheduler header is not built yet (plan § 4, M4). A launch sends what prep wrote, and may restate only the wall. Prep never writes again a job that is queued or running | 1.2, 3, 5 |
-| **Each run script opens its own run.** It makes `run-N`, writes its start record, opens its log, enters its environment, then runs femkit's **opener**. The opener links each file the stage takes from an earlier stage, from that stage's newest finished run, checked by SHA-256, and records what it read | 4, 4.1 |
-| **A run is one start.** Its start record is its address: femkit asks once whether its process or its scheduler job still goes, and writes the answer once. So a run started by hand never reads `running` forever | 4, 5.1 |
-| **"Finished" has one home**, `run.toml`, read by one standard-library reader that femkit and the opener share. A stage's state is its newest run's, past its own states: held back, blocked by a held-back stage, in a job, waiting, not prepared, not run, refreshed. A job's state comes from its stages' states and its own newest start, reading past its held-back stages and those they block, as `job.sh` runs past them. `job.sh` writes that start's end record as it ends, so a job that ended reads so on every host. A job launched again keeps its finished stages and runs the rest | 4.2, 5.1, 5.2, 5.3, 5.5 |
-| Process counts, threads and GPUs are the run's alone: prep fixes them, and they never enter a stage's record. Elmer's mesh is cut for its process count in the solve's own run | 2, 4 |
-| femkit's programs travel as **one zip**. A run never reads femkit's checkout | 1.1 |
-| What a scheduler is told comes from its **kind file** (not built yet: plan § 4, M4). A **machine record** holds what one machine offers, measured by `job probe` on it. A record is shown, never a veto | 7, 9 |
-
-Turning a scientific model into solver input is not this contract's work:
-that is the design layer's ([`workflow.md`](workflow.md),
-[`translation.md`](translation.md)). The shape of every part below is the
-person's earlier tool's, proven on the cluster. femkit departs from it only
-where a line here says so, and says why.
+| **The run layer reads each stage the design layer makes**, and decides where it runs, on which machine, in which job and with what resources. | 1, 1.2, 1.3, 2 |
+| **A study prepared for a machine has one run folder**, `runs/<study>/<machine>/`, whose machine, once set, never changes. | 1 |
+| **A second machine is a second run folder**, with the same stages by the same IDs. | 1 |
+| **The study's run folder is what the person copies**: a stage folder or a job folder moved alone is not portable. | 1 |
+| **Every read of a run folder goes through one object**, which finds its folders by the layout's forms, reads each record once and holds each state once observed. | 1 |
+| **Each stage folder and job folder keeps a copy of its machine's record**, taken at its first prep. | 1 |
+| **One table, and nothing else, says where every tool runs**: a family of environments by its name, or `engine`, the family of the engine the study is prepared for. | 1.3 |
+| **A job uses one environment of each family**: its GPU environment where a stage of the job in that family asks for GPUs, else its plain one. | 1.3 |
+| **A study has two kinds of job**: its geometry job, and one job for each case, named by its label and its engine, as `size-0.05m-elmer`, or by its engine alone where no axis makes cases. | 1.2 |
+| **`study prep` is the one command that prepares**: it writes each stage's request and each job's from the study's tables. | 1.2, 3 |
+| **A launch sends what prep wrote**, and may restate only the wall. | 1.2, 5 |
+| **Prep never writes again a job that is queued or running.** | 1.2 |
+| **Process counts, threads and GPUs are the run's alone**: prep fixes them, and they never enter a stage's record. | 2 |
+| **A mesh an engine needs cut for its process count**, as Elmer's, is cut in the solve's own run. | 2, 4 |
+| **femkit's programs travel as one zip**, and a run never reads femkit's checkout. | 1.1 |
+| **Each run script opens its own run**: it makes `run-NNN`, writes its start record and opens its log, then enters its environment and runs femkit's opener. | 4 |
+| **Each file a stage takes is found from the stage it is first taken from**: that stage's newest run, which must have finished, or the run `--from` names in its place, then each record on the way to the run that made the file. | 2, 4.1 |
+| **The opener checks each taken file by SHA-256**, links it and records what it took, and an older run never stands in. | 2, 4.1 |
+| **A job's `job.sh` runs its stages' run scripts in order**, and `bash job.sh` in the job's folder runs the job with no femkit installed. | 4.2, 4.4 |
+| **`femkit job launch` starts the same `job.sh`**; submitting it to a scheduler, through `submit.sh`, is not built yet (plan § 4, M4). | 4.4, 5 |
+| **A run is one start**, and its start record is its address. | 4, 5.1 |
+| **The job's word says whether a run with no `ended.json` is over**: its process is asked on its host and the answer written once, so a run started by hand never reads `running` forever; reading the scheduler's own word is not built yet (plan § 4, M4). | 5.1 |
+| **`job.sh` writes its start's end record as it ends**, so a job that ended reads so on every host. | 4.2, 5.1 |
+| **"Finished" has one home**, rule 1 of `run.toml`, and one reader, which travels in femkit's zip and which femkit, the opener and a run's end share. | 5.2 |
+| **A job launched again keeps its finished stages**, and runs the rest. | 5.3 |
+| **A stage's state is its newest run's**, past its own states: held back, blocked by a held-back stage, in a job, waiting, not prepared, not run, refreshed. | 5.5 |
+| **A job's state comes from its stages' states and its own newest start**, reading past its held-back stages and those they block, as `job.sh` runs past them. | 5.5 |
+| **One job per launch**, with no batch submission, no automatic retry and no resubmission. | 6 |
+| **A scheduler is used through its kind file and its readers**; the parts a submission needs, a job's header among them, are not built yet (plan § 4, M4). | 7 |
+| **A machine's record holds what it offers**, as `job probe` found it on that machine. | 9, 9.2 |
+| **Prep reads a record to say how a request sits on the machine**, and the record is shown, never a veto ([`framework.md`](framework.md) § 4). | 9.1 |
 
 ## 1. A study's run folder
 
@@ -2260,7 +2308,7 @@ A launch starts the job in one of three ways:
   ID and its folder.
 - **Here, waited on**, with `--foreground`. The job runs in the launch's
   own process group, so Ctrl-C reaches it. `--foreground` on a machine with
-  a scheduler is refused (*Its refusals*, row 5). When the process ends, the
+  a scheduler is refused (*Its refusals*, row 7). When the process ends, the
   launch reads each stage's state, says it, and removes the job's address
   (*A launch waited on*, below).
 - **With a scheduler**, by one submission of `submit.sh` (*With a
@@ -2333,18 +2381,20 @@ The launch checks these refusals in order:
 |---|---|---|---|
 | 1 | The wall is mis-spelled (§ 2). | `UsageError` · `invalid-request` | the operation, `job.launch` |
 | 2 | There is no job folder there. | `UsageError` · `no-request` | the folder |
-| 3 | The job's state allows no launch. | `Refused` · `in-job`, `not-allowed`, `waiting`, `not-prepared` or `held-back` | the job folder |
-| 4 | The machine's scheduler kind does not exist. | `UsageError` · `no-such-kind` | the kind |
-| 5 | `--foreground` is given on a machine with a scheduler. | `UsageError` · `foreground-scheduler` | the flag |
-| 6 | The machine has a scheduler. | `Refused` · `not-built` | the job folder |
-| 7 | The job is prepared for another machine than this one. | `Refused` · `not-this-machine` | the job folder |
-| 8 | `--from` names no run of a stage the job takes from. | `UsageError` · `from-not-taken` | `--from` |
-| 9 | A lock is held. | `Busy` · `held` | the lock |
+| 3 | The job's request, `job.toml`, does not load. | `DefinitionError` · `definition-invalid` | the file |
+| 4 | The job's state allows no launch. | `Refused` · `in-job`, `not-allowed`, `waiting`, `not-prepared` or `held-back` | the job folder |
+| 5 | The job folder's copy of its machine's record is not there, or does not load. | `DefinitionError` · `definition-invalid` | the file |
+| 6 | The machine's scheduler kind does not exist. | `UsageError` · `no-such-kind` | the kind |
+| 7 | `--foreground` is given on a machine with a scheduler. | `UsageError` · `foreground-scheduler` | the flag |
+| 8 | The machine has a scheduler. | `Refused` · `not-built` | the job folder |
+| 9 | The job is prepared for another machine than this one. | `Refused` · `not-this-machine` | the job folder |
+| 10 | `--from` names no run of a stage the job takes from. | `UsageError` · `from-not-taken` | `--from` |
+| 11 | A lock is held. | `Busy` · `held` | the lock |
 
 - **Row 1.** It is refused as the request is read, before the job folder
   is. Its sentence names `--wall` ([`api.md`](api.md) § 4.1).
 - **Row 2.** Its next step is `job list`.
-- **Row 3.** Each state that allows no launch refuses it in its own words
+- **Row 4.** Each state that allows no launch refuses it in its own words
   (§ 5.5). Its next steps are what that state allows. Its sentence names
   one of these:
   - the job, for a state of the job's own;
@@ -2360,16 +2410,16 @@ The launch checks these refusals in order:
     not prepared, `not-prepared`;
   - a job whose first open stage is in a state with no refusal of its own,
     as when its newest run goes outside any job, `not-allowed`;
-  - a job with no open stage, whose every stage that keeps row 4 of the
-    job's table from holding is held back or blocked, `held-back`.
-- **Row 7.** This machine's identity is not the job's machine's. Where
+  - a job with no open stage, whose every stage that keeps it from
+    `ended` is held back or blocked, `held-back`.
+- **Row 9.** This machine's identity is not the job's machine's. Where
   this machine has no record of its own that loads, its next steps write
   one (§ 9.2).
-- **Row 8.** Its next steps are `job status` of each stage folder the job
+- **Row 10.** Its next steps are `job status` of each stage folder the job
   takes from. A `--from` naming a run that is not `finished` is no
   refusal: the launch warns, `from-unfinished`, naming the run's state,
   and the run is taken as named.
-- **Row 9.** The lock is a folder's own, taken as the launch applies
+- **Row 11.** The lock is a folder's own, taken as the launch applies
   (*Locks*, below).
 
 #### Locks
@@ -2933,24 +2983,25 @@ It checks these refusals in order:
 | # | refusal | kind · code | subject |
 |---|---|---|---|
 | 1 | There is no job folder there. | `UsageError` · `no-request` | the folder |
-| 2 | Its newest start record does not read. | `Refused` · `unreadable` | the file |
-| 3 | The job was started on another host, and may still go. | `Refused` · `other-host` | the host |
-| 4 | The job does not go. | `Refused` · `not-allowed` | the job folder |
-| 5 | The job is waited on. | `Refused` · `waited-on` | the job folder |
-| 6 | The process is not the one its start record names. | `Refused` · `not-the-job` | the job folder |
+| 2 | The job's request, `job.toml`, does not load. | `DefinitionError` · `definition-invalid` | the file |
+| 3 | Its newest start record does not read. | `Refused` · `unreadable` | the file |
+| 4 | The job was started on another host, and may still go. | `Refused` · `other-host` | the host |
+| 5 | The job does not go. | `Refused` · `not-allowed` | the job folder |
+| 6 | The job is waited on. | `Refused` · `waited-on` | the job folder |
+| 7 | The process is not the one its start record names. | `Refused` · `not-the-job` | the job folder |
 
 - **Row 1.** Its next step is `job list`.
-- **Row 3.** Its newest start has neither its end record nor its cut-off
+- **Row 4.** Its newest start has neither its end record nor its cut-off
   record, and its wall has not passed (§ 5.1, rule 4). Its sentence says
   to cancel it there.
-- **Row 4.** A job not going is one whose state does not offer
+- **Row 5.** A job not going is one whose state does not offer
   `job cancel` (§ 5.5), and it is refused in its state's words. One whose
   newest start has its end record or its cut-off record is among them,
   wherever it was started, and so is one started on another host whose
   wall has passed. A refusal row of a state's table answers a launch alone
   ([`core.md`](core.md) § 7), so this refusal is `not-allowed`.
-- **Row 5.** Its sentence says to stop it at its terminal, with Ctrl-C.
-- **Row 6.** Its sentence says that job has ended. Its next step is
+- **Row 6.** Its sentence says to stop it at its terminal, with Ctrl-C.
+- **Row 7.** Its sentence says that job has ended. Its next step is
   `job status` of its folder.
 
 ### 5.5 A stage's state, and a job's
@@ -3419,152 +3470,342 @@ runs every set.
 
 - **One job per launch.** A launch submits at most one job, on the person's
   command. A job is one job, however many stages it runs. There is no batch
-  submission, no automatic retry and no resubmission.
-- A request is never adjusted to fit, and a misfit is never refused. It is
-  shown at preparation, and the scheduler decides
+  submission, no automatic retry and no resubmission
+  ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+  decision 6).
+- **A request is never adjusted to fit, and a misfit is never refused.**
+  Prep shows it (§ 3, step 5), and the scheduler decides
   ([`framework.md`](framework.md) § 4).
-- No test submits, queries or cancels a real scheduler job
-  ([`testing.md`](testing.md) § 2).
+- **No test submits, queries or cancels a real scheduler job.** In the
+  basic and web tiers, every scheduler command is a tripwire
+  ([`testing.md`](testing.md) § 2.1).
 
 ## 7. Scheduler kinds — `femkit/data/schedulers/`
 
-A kind file declares, for every machine with that scheduler, the parts
-below, each a field of its schema model
-([`../formats/definitions.md`](../formats/definitions.md)). The five a
-submission needs, `header`, `submit`, `check`, `query` and `cancel`, are
-not built yet (plan § 4, M4):
+A scheduler kind's file declares how femkit reads and uses one scheduler,
+for every machine that has it. It is one of femkit's definitions
+([`definitions.md`](definitions.md) § 6). femkit ships two kinds: `slurm`,
+and `local`, which declares no part, for a machine with no scheduler.
 
 | part | declares |
 |---|---|
-| `commands` | the job commands by role, `submit`, `query`, `cancel` and `cluster`, by their usual names. A kind with commands is detected when its `submit` is found or declared. The others are located, and the probe records where each is (§ 9.2) |
-| `probe` | the commands that measure a machine of this kind, by role. For `slurm`, they are `control` and `accounts`. `control` is `scontrol`: the cluster name, each partition's policy, and every node, from which the node groups are counted exactly. `accounts` is `sacctmgr`: QOS limits and the account's associations. Its readers know what to ask of each |
-| `header` | the directive prefix, and one directive per value, from a closed list: `name`; `nodes`, fixed (`-N 1`, § 2); `ranks` (`-n`); `threads` (`-c`, cores per rank); `gpus` (`--gres=gpu:{gpus}`, per node); `memory` (`--mem`, per node); `wall`; `partition`; `qos`, left out when the queue has none; `stdout` and `stderr`, relative names with the job ID, so they land in the job's folder. A job's `submit.sh` is made of it (§ 4.4) |
-| `submit` | the submit line, and the pattern of the job ID it answers |
-| `check` | optional: the word that asks without submitting (`--test-only`), added to the same submit line. `job launch --check` uses it. Its answer is read for a start time, and shown verbatim when none can be read |
-| `query` | the line that asks one job's state and the scheduler's reason (`squeue --noheader --jobs={id} --format=%T\|%r`), and the closed list of **ended** state words. Any other listed state is alive |
-| `cancel` | its line |
-| `interactive` | the command that opens an interactive allocation (`salloc`). `env bootstrap` names it in its plan when it runs outside any job on a machine of this kind. An install names it after a step was killed ([`envs.md`](envs.md) § 7.3). It is never named with a partition |
-| `job_variables` | the scheduler's variable for each of femkit's job roles: job ID, ranks, cores per rank, cores on the node, GPUs, nodes |
-| `passes` | the variables a job of this kind sees, as name patterns (`SLURM_*`), that a clean start passes ([`envs.md`](envs.md) § 5). A run script's block 7 keeps them. So does a command femkit starts for an environment inside such a job |
-| `functions` | the shell functions a job of this kind needs passed, by name: the module system's `module`, which a preamble's `module load` calls. A clean start passes these and no other. A run script's block 7 keeps them exported ([`envs.md`](envs.md) § 5) |
+| `commands` | The job commands, by role: `submit`, `query`, `cancel` and `cluster`. |
+| `probe` | The commands that measure a machine of this kind, by role. |
+| `job_variables` | The scheduler's variable for each of femkit's job roles. |
+| `passes` | The variables a job of this kind sees, by name pattern. |
+| `functions` | The shell functions a job of this kind needs passed, by name. |
+| `interactive` | The command that opens an interactive allocation. |
+| `header` | A job's header: the directive prefix, and one directive per value. |
+| `submit` | The submit line, and the pattern of the job ID it answers. |
+| `check` | The word that asks the scheduler without submitting. |
+| `query` | The line that asks one job's state and the scheduler's reason. |
+| `cancel` | The line that cancels one job. |
 
-Its probe commands and readers are built.
+The first six parts are built, each a field of the kind's schema model,
+`SchedulerKind` ([`../formats/definitions.md`](../formats/definitions.md)).
+The last five are the parts a submission needs (below).
 
-`local` declares no commands, header, submission or probe. Adding a
-scheduler is one kind file and its readers. The readers of its answers live
-in `femkit/schedulers/<kind>.py`. They are registered by ID, and checked when
-the kind loads, as engine readers are. The `slurm` readers are tested on the
-cluster's own output in the field tier ([`testing.md`](testing.md) § 2.1).
-None of that output is committed, because it names the site's nodes and
-partitions.
+#### `commands` and `probe`
+
+- **Each command is named by its usual name**, as `slurm` names `sbatch`
+  for `submit`. How the probe detects a kind by its `submit`, and where it
+  finds the others, is § 9.2's.
+- **`slurm`'s probe commands** are `control`, which is `scontrol`, and
+  `accounts`, which is `sacctmgr`. `scontrol` answers the cluster's name,
+  each partition's policy and every node, from which the node groups are
+  counted exactly.
+  `sacctmgr` answers the QOS limits and the account's associations. The
+  kind's readers know what to ask of each (§ 9.1).
+
+#### `job_variables`, `passes` and `functions`
+
+- **`job_variables`** names the variable for each role:
+  - the job ID;
+  - ranks;
+  - cores per rank;
+  - cores on the node;
+  - GPUs;
+  - nodes.
+
+  A job's `submit.sh` exports each under femkit's name for its role
+  (§ 4.4). The probe reads the job ID's variable to tell where it runs
+  (§ 9.1, `measured`).
+- **`passes`** names the variables by pattern, as `SLURM_*`. A clean start
+  passes them ([`envs.md`](envs.md) § 5). A run script's block 7 keeps
+  them, and so does a command femkit starts for an environment inside such
+  a job.
+- **`functions`** names the shell functions a job needs passed, as
+  `slurm`'s names the module system's `module`, which a preamble's
+  `module load` calls. A clean start passes these functions and no other
+  ([`envs.md`](envs.md) § 5). A run script's block 7 keeps them exported.
+
+#### `interactive`
+
+`slurm`'s `interactive` is `salloc`. Where `env bootstrap` and an install
+name it is [`envs.md`](envs.md) § 7.3's.
+
+#### The parts a submission needs
+
+The five parts a submission needs, `header`, `submit`, `check`, `query`
+and `cancel`, are not built yet (plan § 4, M4). Three of them hold more
+than the table says:
+
+- **`header`** holds one directive per value, from a closed list. A job's
+  `submit.sh` is made of it (§ 4.4):
+  - `name`;
+  - `nodes`, fixed (`-N 1`, § 2);
+  - `ranks` (`-n`);
+  - `threads` (`-c`, cores per rank);
+  - `gpus` (`--gres=gpu:{gpus}`, per node);
+  - `memory` (`--mem`, per node);
+  - `wall`;
+  - `partition`;
+  - `qos`, left out where the queue has none;
+  - `stdout` and `stderr`, relative names with the job ID, so they land in
+    the job's folder.
+- **`check`** is optional. It is added to the same submit line, as
+  `--test-only`, and `job launch --check` asks by it. Its answer is read for
+  a start time, and shown as it is written where none can be read.
+- **`query`** is a line such as
+  `squeue --noheader --jobs={id} --format=%T|%r`. It comes with the closed
+  list of **ended** state words. Any other state the query lists is
+  alive.
+
+#### A kind's readers
+
+- **The readers of a kind's answers** live in `femkit/schedulers/<kind>.py`,
+  named after the kind's file.
+- **A kind is checked against its readers as it loads.** A kind that
+  declares `commands` or `probe` loads only where it has readers, and its
+  `probe` roles are the ones they read.
+- **Adding a scheduler** is one kind file and its readers.
+- **The `slurm` readers are tested on the cluster's own output** in the
+  field tier ([`testing.md`](testing.md) § 2.1). None of that output is
+  committed, because it names the site's nodes and partitions.
 
 ## 8. Commands
 
+The options every command has, `--json`, and `--dry-run` and `--yes` on
+one that changes something, are [`api.md`](api.md) § 4.2's.
+
 | command | does |
 |---|---|
-| `job launch JOB [--from RUN] [--wall WALL] [--cold] [--foreground] [--check]` | § 5: in the background, or waited on. `--from` takes from the run it names (§ 2). `--wall` restates the job's wall for this launch. `--cold` runs every stage and every set of the job anew, finished ones included (§§ 4.2, 5.6). `--check` asks the scheduler without submitting (not built yet, plan § 4, M4) |
-| `bash job.sh [--dry-run] [--from RUN] [--cold]` | typed in a job's folder: runs the job with no femkit (§ 4.4) |
-| `job status DIR` | a job's or a stage's state, in its words, each stage's and each run's, and the files each run left (§ 5.5). For a running solve, where it is, from its monitor's record (§ 4.3). For a queued job, the scheduler's state and reason (not built yet: plan § 4, M4) |
-| `job list` | every job launched from this machine, its state and its stages' states (§ 5.4) |
-| `job cancel JOB [--yes]` | stop the job a job folder's newest start record names (§ 5.4) |
-| `job probe [--write] [--name NAME] [--set KEY=VALUE] [--scheduler KIND]` | measure this machine (§ 9.2) |
-| `job machines [NAME]` | every record: this machine's and each in `<config>/machines/`. Or one record, with the source of each fact (§ 9.3) |
+| `job launch JOB [--from RUN] [--wall WALL] [--cold] [--foreground]` | Starts a job, in the background or waited on (§ 5). |
+| `bash job.sh [--dry-run] [--from RUN] [--cold]` | Runs the job in its folder, with no femkit (§ 4.4). |
+| `job status DIR` | Shows a job's or a stage's state in its words, each stage's and each run's, and the files each run left (§ 5.5). |
+| `job list` | Lists every job launched from this machine, with its state and its stages' states (§ 5.4). |
+| `job cancel JOB` | Stops the job a job folder's newest start record names (§ 5.4). |
+| `job probe [--write] [--name NAME] [--set KEY=VALUE] [--scheduler KIND]` | Measures this machine, and writes its record with `--write` (§ 9.2). |
+| `job machines [NAME]` | Lists every machine record, or shows one with each fact's source (§ 9.3). |
 
-`study prep` prepares, with `--machine` naming the machine (§ 3;
-[`workflow.md`](workflow.md) § 7).
-
-`doctor` and `env bootstrap` ([`envs.md`](envs.md) §§ 7.2, 7.3) are
-declared here too, in `femkit/jobs/setup.py`. `doctor` reads this machine's
-record. `env bootstrap` writes it with `job probe --write` after its
-installs.
+- **`job launch`'s options** are these:
+  - `--from` takes from the run it names (§ 2);
+  - `--wall` restates the job's wall for this launch (§ 5);
+  - `--cold` runs every stage and every set of the job anew, finished ones
+    included (§§ 4.2, 5.6);
+  - `--foreground` waits on the job (§ 5).
+- **`job launch --check`**, which asks the scheduler without submitting, is
+  not built yet (plan § 4, M4).
+- **`job status`** shows where a running solve is, from its monitor's
+  record (§ 4.3). A queued job's state and reason, as the scheduler gives
+  them, are not built yet (plan § 4, M4).
+- **`study prep`** prepares, with `--machine` naming the machine (§ 3;
+  [`workflow.md`](workflow.md) § 7).
+- **`doctor` and `env bootstrap`** ([`envs.md`](envs.md) §§ 7.2, 7.3) are
+  declared in the run layer's code too, `femkit/jobs/setup.py`. `doctor`
+  reads this machine's record. `env bootstrap` writes it with
+  `job probe --write` after its installs.
 
 ## 9. Machine records — `<config>/machine.toml` and `<config>/machines/<name>.toml`
 
-A **machine** is where a job runs, and its record. A machine record lies in
-one of two places:
+A **machine** is where a job runs. Its **record** is what the probe
+found of it (§ 9.2). A record lies in one of two places:
 
 - **This machine's own record**, named `local`, is `<config>/machine.toml`.
   `job probe --write` writes it.
 - **A record of another machine**, named `NAME`, is
-  `<config>/machines/NAME.toml`. `job probe --write --name NAME` writes such
-  a file, to be copied to the machine that prepares jobs for this one
-  (§ 9.2, § 9.3). `NAME` is never `local`, this machine's own name. A file
-  named so in `machines/` is no record: it does not load, and says why.
+  `<config>/machines/NAME.toml`. `job probe --write --name NAME`, run on
+  that machine, writes it, to be copied to the machine that prepares its
+  jobs (§ 9.3).
+
+`NAME` is never `local`, this machine's own name. A file named so in
+`machines/` is no record: it does not load, and says why.
 
 ### 9.1 What a record holds
 
-The record of one machine, as measured on it:
+A record holds what the probe found on one machine: each fact measured
+there, declared, or copied from its `config.toml` (`sources`, below). Its
+keys are the `MachineRecord` model's, on its format page
+([`../formats/machines.md`](../formats/machines.md)).
 
 | part | holds |
 |---|---|
-| `schema` | the record's schema version, read before anything else |
-| `measured` | when the probe ran: the moment its apply makes the record, which its plan never holds ([`api.md`](api.md) § 3). And where it ran: a workstation, a cluster's login node, or inside a scheduler job |
-| `identity` | the scheduler's cluster name (`ClusterName`), or the host name of a machine without one. It is how a command knows it is running on that machine |
-| `host` | the machine the probe ran on: operating system, architecture, cores, memory, and GPUs (model, compute capability, memory) as the driver reports them |
-| `manager` | kind, path, version, root, and its platform (`linux-64`, `linux-aarch64`): what an environment built here is for. And `run_enters`: whether `<manager> run -n femkit` actually runs inside the prefix the manager lists for the control environment here. It is measured by running it once. It is `unknown`, with why, when that run fails or names no prefix |
-| `scheduler` | kind (from `schedulers/`), and the path of each command its kind names |
-| `partitions` | each partition's limits: `MaxTime`, `MaxCPUsPerNode`, `DefMemPerCPU` or `DefMemPerNode`, each kept as stated and never converted into the other, and the QOS it allows or denies. And its **node groups**: count, cores, memory, GPUs per node as `{type: count}`, architecture |
-| `queues` | each (partition, QOS) pair **this account may submit to**, from the scheduler's association records, with its effective limits. These are the shorter of the partition's `MaxTime` and the QOS's `MaxWall`; the QOS's per-job cpu, memory and GPU caps (`MaxTRESPerJob`); and `MaxSubmitJobsPerUser`. That last is shown and never counted, since femkit submits one job per launch. When the account's QOS list cannot be read, each partition is one queue with no QOS, and the record says so |
-| `environments` | `env list` on this machine when the probe ran: each environment with the facts its state is observed from there ([`envs.md`](envs.md) § 2.1), never the state's name ([`core.md`](core.md) § 7); its install fingerprint, the version its version command stated (`version`, from its manifest) and its GPU qualification. A prep observes its state from those facts by the environment table (`Machine.observe_named`), and so do `job machines` and `job probe`, which show it beside each environment. Its platform is the record's `manager.platform`, since this machine's manager built it. An empty table means none is installed. One that could not be listed is `unknown`, with the reason. With M4, it holds each engine environment's proofs too, so a match made on another machine for this one reads them ([`models.md`](models.md) § 6.3; not built) |
-| `sources` | each fact's source (below) |
-| `notes` | what the probe could not do, and why |
-| `settings` | a copy of this machine's `config.toml` values that a job run here needs: `activation.preamble`, `activation.command`. Each is under its own key and with its own type, as `config.toml` writes it ([`config.md`](config.md) § 3.1) |
+| `schema` | The record's schema version, read before anything else. |
+| `measured` | When and where the probe ran. |
+| `identity` | What tells a command it runs on that machine. |
+| `host` | The machine the probe ran on, as its system reports it. |
+| `manager` | The package manager there, and what an environment built there is for. |
+| `scheduler` | The scheduler kind, and the path of each command it names. |
+| `partitions` | Each partition's limits and its node groups. |
+| `queues` | Each queue this account may submit to, with its effective limits. |
+| `environments` | What `env list` answered there when the probe ran. |
+| `settings` | A copy of the `config.toml` values that a job run there needs. |
+| `sources` | Where each fact came from. |
+| `notes` | What the probe could not do, and why. |
 
-Rules the record follows:
+#### `measured`
+
+- **When** is the moment the probe's apply makes the record, which its plan
+  never holds ([`api.md`](api.md) § 3).
+- **Where** is one of three places. It is a scheduler job where the kind's
+  job ID variable is set. Otherwise it is a login node on a machine whose
+  kind has commands, and a workstation on one whose kind has none.
+
+#### `identity`
+
+`identity` is the scheduler's cluster name, `ClusterName`, or the host
+name of a machine without one. How a command tells its own machine by it
+is § 9.3's.
+
+#### `host`
+
+`host` holds these, as the system the probe ran on reports them:
+
+- the operating system;
+- the architecture;
+- the cores;
+- the memory;
+- the GPUs as the driver reports them: model, compute capability and
+  memory.
+
+#### `manager`
+
+- **`manager` holds** these of the manager:
+  - its kind;
+  - its path;
+  - its version;
+  - its root.
+- **Its platform**, `linux-64` or `linux-aarch64`, is what an environment
+  built there is for.
+- **`run_enters`** says whether `<manager> run -n femkit` runs inside the
+  prefix the manager lists for the control environment there
+  ([`envs.md`](envs.md) § 5.2). It is measured by running it once. It is
+  `unknown`, with why, where that run fails or names no prefix.
+
+#### `partitions` and `queues`
+
+- **A partition's limits** are these:
+  - `MaxTime`;
+  - `MaxCPUsPerNode`;
+  - `DefMemPerCPU` or `DefMemPerNode`, each kept as stated, never
+    converted into the other;
+  - the QOS it allows or denies.
+- **A partition's node groups** each hold these:
+  - a count;
+  - cores;
+  - memory;
+  - GPUs per node, as `{type: count}`;
+  - an architecture.
+- **A queue** is a (partition, QOS) pair from the scheduler's association
+  records. Its effective limits are these:
+  - the shorter of the partition's `MaxTime` and the QOS's `MaxWall`;
+  - the QOS's per-job cpu, memory and GPU caps, `MaxTRESPerJob`;
+  - `MaxSubmitJobsPerUser`, shown and never counted, since femkit submits
+    one job per launch (§ 6).
+- **Where the account's QOS list cannot be read**, each partition is one
+  queue with no QOS, and the record's notes say so.
+
+#### `environments`
+
+- **`environments` lists each environment femkit defines**, with the facts
+  its state is observed from there ([`envs.md`](envs.md) § 2.1), never the
+  state's name ([`core.md`](core.md) § 7). Beside those facts, it holds
+  for each environment:
+  - its install fingerprint and the version its version command stated,
+    both from its manifest;
+  - its GPU qualification.
+- **The environments' platform** is the record's `manager.platform`,
+  since that machine's manager built them.
+- **Where the listing cannot run**, the part is `unknown`, with the reason.
+- **It is a dated snapshot**: what `env list` answered at `measured`. It is
+  shown, never taken for an environment's live state, which is observed on
+  the machine itself ([`framework.md`](framework.md) § 3). From a
+  workstation, it is the only view of a cluster's environments.
+- **One reader, `record.listed`**, says whether the record lists an
+  environment, and its state, observed from its facts by the environment
+  table (`Machine.observe_named`). Prep reads it for its warnings (§ 3,
+  step 4), and `job machines` and `job probe` to show that state beside
+  each environment.
+- **A record holding each engine environment's proofs**, so that a match
+  made on another machine for this one reads them, is not built yet
+  (plan § 4, M4; [`models.md`](models.md) § 6.3).
+
+#### `settings`
+
+- **`settings` holds** `activation.preamble` and `activation.command`,
+  each under its own key and with its own type, as `config.toml` writes it
+  ([`config.md`](config.md) § 3.1).
+- **The probe copies them as they are**, and chooses none. They let a job
+  be prepared on one machine for another.
+- **After a change** to the machine's `config.toml` or its environments,
+  the record is probed again.
+
+#### `sources`
+
+A fact's source is the command that measured it, `declared`, or
+`config.toml` for `settings`.
+
+#### The rules a record follows
 
 - **The record is shown, never a veto** ([`framework.md`](framework.md)
-  § 4). Preparation reads it to say how a request sits on the machine. A GPU
-  card's type, like any model name, is shown and never compared: a GPU ask
-  is a count.
+  § 4). Prep reads it to say how a request sits on the machine.
+- **A GPU card's type**, like any model name, is shown and never compared.
+  A GPU ask is a count.
 - **A partition is a queue, not a machine type.** One partition can hold
   nodes with whole GPUs, nodes with GPU slices and nodes with no GPU. Its
-  node groups are the measurement. femkit derives no single "node size" from
-  them.
-- **Compute nodes are measured through the scheduler**, never from the login
-  node the probe runs on. `host` describes where the probe ran. On a
-  cluster, preparation checks a job against `partitions` and `queues`, never
+  node groups are the measurement. femkit derives no single "node size"
+  from them.
+- **Compute nodes are measured through the scheduler**, never from the
+  host the probe runs on. `host` describes where the probe ran. On a
+  cluster, prep checks a job against `partitions` and `queues`, never
   `host`.
 - **Nothing about a site is in femkit.** No partition, QOS, queue name or
   limit is named in code or shipped data. Every one comes from the
   scheduler's answers, read by the commands and readers its kind declares
   (§ 7).
-- **A limit has three answers.** It is a number; or `unlimited`, when the
-  scheduler was asked and states none (`UNLIMITED`, `infinite`, an empty
-  `MaxWall`); or `unknown`, with the reason it could not be read. Neither of
-  the last two is counted against a request or read as zero. Every other
-  fact is a value or `unknown` with its reason. Each fact carries its
-  **source**: the command that measured it, `declared`, or `config.toml`
-  for `settings`.
-- **How the scheduler is read.**
-  - Memory is kept in whole MiB as the scheduler reports it, and converted
-    only for display.
-  - Every node is read (`scontrol show node`), so node groups are exact. No
-    `48+` range stands for a group, and nothing is cut to a column width.
-  - In a GPU entry the affinity tail is dropped, and other generic
-    resources are ignored. A count without a type is type `gpu`. A node
-    that states none (`(null)`) has measured `{}`, never `unknown`.
-  - A GPU entry whose count does not read makes that node's GPUs
-    `unknown`. A node's cores or memory that is no number is `unknown`.
-    Each names what the scheduler wrote. A count is never guessed.
+- **A limit has three answers.** It is a number. It is `unlimited` where
+  the scheduler was asked and states none: `UNLIMITED`, `infinite`, or an
+  empty `MaxWall`. Or it is `unknown`, with the reason it could not be
+  read. Neither of the last two is counted against a request or read as
+  zero.
+- **Every other fact** is a value, or `unknown` with its reason.
+- **One schema version.** A record of another version does not load.
+  `job machines` then names its version, and the probe that rewrites it,
+  run on that machine.
+- **Unknown keys do not load.** Only the probe writes a record, never a
+  person.
+
+#### How a scheduler's answers are read
+
+These rules bind every kind's readers. The examples are `slurm`'s.
+
+- **Memory** is kept in whole MiB as the scheduler reports it, and
+  converted only for display.
+- **Every node is read** (`scontrol show node`), so node groups are exact.
+  No `48+` range stands for a group, and nothing is cut to a column width.
+- **A GPU entry** loses its affinity tail, and other generic resources are
+  ignored. A count without a type is type `gpu`. A node that states none,
+  `(null)`, has measured `{}`, never `unknown`.
+- **A count is never guessed.** A GPU entry whose count does not read makes
+  that node's GPUs `unknown`. A node's cores or memory that is no number is
+  `unknown`. Each names what the scheduler wrote.
 - **Which queues.** Associations are those of the user running the probe.
-  One that names no partition holds on every partition. `no_submit` is not a
-  QOS. A pair the partition denies (`AllowQos`, `DenyQos`) is not a queue.
-  Each optional column is its own query, so one column a site's scheduler
-  does not know cannot cost the others. Columns are read by name, never by
-  position.
-- **`environments` is a dated snapshot**: what `env list` answered at
-  `measured`. It is shown, never taken for an environment's live state,
-  which is observed on the machine itself ([`framework.md`](framework.md)
-  § 3). One reader, `record.listed`, says whether the record lists an
-  environment, and as what, for a prep's warning. From a workstation it is
-  the only view of a cluster's environments.
-- **One schema version.** A record states its version. A record of another
-  version does not load. `job machines` then names its version, and the
-  probe that rewrites it, run on that machine. Unknown keys do not load:
-  only the probe writes records, never a person.
-- The probe copies `settings` as they are; it does not choose them. They let
-  a job be prepared on one machine for another. After a change to the
-  machine's `config.toml` or its environments, the record is probed again.
+  One that names no partition holds on every partition. `no_submit` is not
+  a QOS. A pair the partition denies, by `AllowQos` or `DenyQos`, is not a
+  queue.
+- **Each optional column is its own query**, so one column a site's
+  scheduler does not know cannot cost the others. Columns are read by name,
+  never by position.
 
 ### 9.2 Probing, declaring and writing
 
@@ -3575,39 +3816,79 @@ Rules the record follows:
 - any facts it could not measure, and why;
 - the exact command that would write what was shown.
 
-It writes nothing without `--write`. It names the log of its run either way.
+It writes no record without `--write`. It writes an event log either way:
+without `--write`, its plan is empty, and an empty plan is still applied
+([`api.md`](api.md) § 3).
 
 | option | does |
 |---|---|
-| `--write` | write `<config>/machine.toml`, this machine's own record, `local` |
-| `--write --name NAME` | write `<config>/machines/NAME.toml`, another machine's record: the record that another machine prepares this one by, once it is copied there (§ 9.3). `local` stays this machine's name. The request itself refuses it as a name (`invalid-request`), and the probe asks for another |
-| `--set KEY=VALUE` (repeatable) | **declare** where a scheduler command is, when the probe cannot find it: a site's own submit wrapper, `--set scheduler.commands.submit=PATH`. Only command paths are declarable. Nothing in `identity`, `partitions`, `queues`, `environments` or `settings` is, because a queue list typed on another machine is a guess. An unknown key or a mistyped value is refused by name. The declared value's source is `declared` |
-| `--scheduler KIND` | name the scheduler kind instead of detecting it. Its commands are still located |
-| `--yes` | accept every difference from an existing record without asking |
+| `--write` | Writes `<config>/machine.toml`, this machine's own record. |
+| `--write --name NAME` | Writes the record as `<config>/machines/NAME.toml` instead (§ 9). |
+| `--set KEY=VALUE`, repeatable | Declares where a scheduler command is, where the probe cannot find it. |
+| `--scheduler KIND` | Names the scheduler kind instead of detecting it. |
 
-- **Detection.** A kind with commands is detected when its `submit` command is
-  found or declared. A declared one, `--set scheduler.commands.submit=PATH`,
-  stands for every kind with commands. So `--scheduler` is needed only where
-  two kinds have them. When no kind is detected, the kind is `local`. When two
-  are, the probe refuses, and asks for `--scheduler`. Each other command the
-  kind names is located. One that is not found makes the facts it measures
-  `unknown`, naming the command. A kind with commands whose `submit` is not
-  found refuses `--write`, naming `--set scheduler.commands.submit=PATH`.
-- **Replacing a record.** Every difference from the existing record is
-  shown, partitions and queues field by field, as one block. Then one
-  question is asked. No, or no answer, writes nothing; `--yes` accepts.
-  `settings` are copied, never asked about, and their change is shown:
-  declining them would write a record that is stale at once. A file there
-  that does not load is said, with its reason, and replaced only on
-  consent.
-- **Refusals.** `--write` is refused while this machine's
-  `activation.preamble` or `activation.command` is unset
-  ([`config.md`](config.md) § 3.1), naming `config init`. Every job prepared
-  for the record needs both.
-- **Run it where it will be used.** On a cluster, run it on a login node:
-  the scheduler's commands describe the compute nodes from there.
-- **Reading a record never probes.** Every command but `job probe` reads
-  records only.
+- **`--set`** declares a command by its role in the kind:
+  `scheduler.commands.ROLE=PATH` or `scheduler.probe.ROLE=PATH`. A site's
+  own submit wrapper is declared as `--set scheduler.commands.submit=PATH`.
+  The declared value's source is `declared`.
+- **Only command paths are declarable.** Nothing in `identity`,
+  `partitions`, `queues`, `environments` or `settings` is, because a queue
+  list typed on another machine is a guess.
+- **`--scheduler`** still locates the kind's commands.
+
+#### Detecting the scheduler
+
+- **A kind with commands is detected** where its `submit` command is found
+  or declared. A declared one stands for every kind with commands, so
+  `--scheduler` is needed only where two kinds have them.
+- **Where no kind is detected**, the kind is `local`.
+- **Each other command the kind names is located.** One that is not found
+  makes the facts it measures `unknown`, naming the command.
+
+#### Replacing a record
+
+- **Every difference from the existing record is shown**, partitions and
+  queues field by field, as one block. Then one question is asked. No, or
+  no answer, writes nothing. `--yes` accepts in advance
+  ([`api.md`](api.md) § 4.2).
+- **`settings` are copied, never asked about apart**, and their change is
+  shown. Declining them would write a record that is stale at once.
+- **A file there that does not load** is said, with its reason, and
+  replaced only on consent.
+
+#### Where it runs
+
+- **Run it where it will be used.** On a cluster, run it there, on a
+  login node or inside an allocation. `env bootstrap` runs it inside an
+  allocation ([`envs.md`](envs.md) § 7.3).
+- **The scheduler is asked the same way from either**, and `measured` says
+  which (§ 9.1). A command not found there makes the facts it measures
+  `unknown` (*Detecting the scheduler*, above).
+- **Reading a record never probes.** Only `job probe` writes a machine's
+  record, typed by the person or run by `env bootstrap` (§ 8). Every other
+  command reads records only.
+
+#### Its refusals
+
+The probe checks these refusals in order:
+
+| # | refusal | kind · code | subject |
+|---|---|---|---|
+| 1 | `--name` is `local` or of another form, or `--set` is of another form. | `UsageError` · `invalid-request` | the operation, `job.probe` |
+| 2 | `--write` is given while this machine's activation is unset. | `Unstated` · `setting-unset` ([`config.md`](config.md) § 3.2) | the first setting unset |
+| 3 | `--scheduler` names a kind femkit does not know. | `UsageError` · `no-such-kind` | the kind |
+| 4 | No kind is named, and two kinds with commands are detected. | `Unstated` · `scheduler-unknown` | `scheduler` |
+| 5 | `--set` names a role the kind does not have. | `UsageError` · `no-such-role` | the key |
+| 6 | `--write` is given, and the kind's `submit` command is not found. | `Unstated` · `command-not-found` | `scheduler.commands.submit` |
+
+- **Row 1.** For `local`, its sentence says the probe writes this
+  machine's own record without `--name`.
+- **Row 2.** Every job prepared for the record needs both
+  `activation.preamble` and `activation.command`
+  ([`config.md`](config.md) § 3.1). Its next step is `config init`.
+- **Row 4.** Its next step is the probe again, with `--scheduler`.
+- **Row 6.** Its next step is the probe again, with `--write`, the kind
+  named by `--scheduler`, and `--set scheduler.commands.submit=PATH`.
 
 ### 9.3 Carrying a record, and which one is read
 
@@ -3621,49 +3902,76 @@ To prepare jobs on a workstation for a cluster:
    writes the study's run folder for it, `runs/<study>/cluster-a/`, which
    is what is copied to the cluster (§ 1).
 
-- `job machines` shows this machine's record, `<config>/machine.toml`, and
-  every record in `<config>/machines/`. For each, it shows the name, the
-  path, when and where it was measured, and a one-line summary (scheduler,
-  node groups, queue count). A record that does not load is listed and
-  marked with the reason, never skipped: a skipped record looks exactly like
-  one never copied. `job machines NAME` prints one record, with the source
-  of each fact.
-- `local` is always the machine the command runs on. Its record is
-  `<config>/machine.toml`. On the cluster, its own record `cluster-a` is
-  this machine's, as `local` is: the machine a record describes is told by
-  its identity, never its name, in one function, `record.of_this_machine`.
-- **Stale.** A record whose identity is this machine's is marked `stale`
-  when its `settings` differ from this machine's `config.toml`: a run script
-  built from it would contradict this machine.
-  - When only its `environments` differ from what `env list` reports now,
-    it is not stale. Preparation and `job machines NAME` say so beside the
-    environment, naming `job probe --write`.
-  - The comparison asks no scheduler, so it runs on every `job machines`,
-    `job machines NAME`, `doctor` and `study prep`. A change in the
-    cluster's partitions or queues is not detected this way. That is why
-    every record shows when it was measured.
-  - A record of another machine cannot be compared from here, and is never
-    marked `stale`.
-- **A record of this machine has a state.** It is declared as data in
-  `femkit/data/states/record.toml` ([`core.md`](core.md) § 7), over the
-  facts `jobs/record.py` gathers. The first rule that holds gives the state:
-  - `absent`: its file is not there. For this machine's own record,
-    `local`, that is no `<config>/machine.toml`;
-  - `unloadable`: its file does not load;
-  - `stale`: as above;
-  - otherwise `current`.
+```mermaid
+flowchart LR
+  P["on the cluster:<br/>job probe --write --name cluster-a"] --> F["machines/cluster-a.toml"]
+  F -->|"copied"| W["on the workstation:<br/>study prep STUDY --machine cluster-a"]
+  W --> R["runs/&lt;study&gt;/cluster-a/<br/>each folder with its copy of the record"]
+  R -->|"copied whole"| C["on the cluster:<br/>found by its copy's identity (§ 1);<br/>bash job.sh; job launch there not built yet (M4)"]
+```
 
-  Every state allows `job probe --write`, with `--name` for a record named
-  other than `local`. This action is declared in each state's row. `doctor`
-  and `job machines` name it for a record that is not `current`.
+#### `job machines`
 
-  `job machines` observes every record by these rules. A record that does
-  not load is `unloadable`, whichever machine it was of, and its probe is
-  run on that machine. A record that loads and names another machine is
+- **`job machines` lists** this machine's record, `<config>/machine.toml`,
+  and every record in `<config>/machines/`.
+- **For each, it shows** the name, the state, a one-line summary
+  (scheduler, node groups, queue count), and when and where it was
+  measured.
+- **A record that does not load is listed**, with the reason, never
+  skipped: a skipped record looks exactly like one never copied.
+- **`job machines NAME`** prints one record, with the source of each fact.
+  A `NAME` with no record is refused, `UsageError` · `no-such-record`.
+
+#### Which machine a record describes
+
+`local` is always the machine the command runs on. Its record is
+`<config>/machine.toml`. Any record is told this machine's by its identity,
+never by its name, in one function, `record.of_this_machine`. So on the
+cluster, its own record `cluster-a` is this machine's, as `local` is.
+
+#### Stale
+
+A record whose identity is this machine's is **stale** where its `settings`
+differ from this machine's `config.toml`. A run script built from it would
+contradict this machine.
+
+- **Where only its `environments` differ** from what `env list` reports
+  now, it is not stale. Prep (§ 3, step 4) and `job machines NAME` say so
+  beside the environment, naming `job probe --write`.
+- **The comparison asks no scheduler**, so it runs on every
+  `job machines`, `job machines NAME`, `doctor` and `study prep`. A change
+  in the cluster's partitions or queues is not found this way. That is why
+  every record shows when it was measured.
+- **A record of another machine** cannot be compared from here, and is
+  never stale.
+
+#### A record's state
+
+A record's state is declared as data in `femkit/data/states/record.toml`
+([`core.md`](core.md) § 7), over the facts `jobs/record.py` gathers. The
+first rule that holds gives the state:
+
+- `absent`: its file is not there. For this machine's own record, `local`,
+  that is no `<config>/machine.toml`.
+- `unloadable`: its file does not load.
+- `stale`: as above.
+- `current`: otherwise.
+
+These rules hold:
+
+- **Every state allows `job probe --write`**, with `--name` for a record
+  named other than `local`. This action is declared in each state's row.
+  `doctor` and `job machines` name it for a record that is not `current`.
+- **`job machines` observes every record by these rules.** A record that
+  does not load is `unloadable`, whichever machine it was of, and its probe
+  is run on that machine. A record that loads and names another machine is
   never compared, so its settings never drift, and it is `current`.
-  `job machines` lists each record with its state, by the name `record.toml`
-  declares. That file is the one home of those words: `job machines` keeps
-  no second set of its own.
-- Each folder of a study's run folder keeps a copy of the record it was
-  prepared for, taken at its first prep. What reads that copy, and which
-  record each step of prep reads, is § 3, step 2's.
+- **`record.toml` is the one home of the states' words.** `job machines`
+  lists each record with its state by the name `record.toml` declares, and
+  keeps no second set of its own.
+
+#### The copy in a run folder
+
+What each folder of a run folder keeps of its machine's record is § 1's.
+Which record each step of prep reads, and what reads the copy, is § 3,
+step 2's.
