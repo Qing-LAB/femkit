@@ -7,9 +7,9 @@ governs the code, and this plan never overrides a contract
 
 ## 1. Goal and where femkit stands
 
-**Goal.** femkit makes a finite-element result inspectable and reproducible,
-from physical intent through visualization, on a workstation or a cluster
-([`../design.md`](../design.md)). This plan's end is the plasmonic bowtie
+**Goal.** What femkit is for is [`../design.md`](../design.md)'s first
+section: showing a finite-element calculation as a workflow, and designing
+and tuning one. This plan's end is the plasmonic bowtie
 nanogap studied on a cluster: described once, solved by Elmer and by NGSolve,
 each engine's accuracy validated on easy exact problems, and the two engines'
 consistency shown, before any physical study (§ 4, the bowtie; its data,
@@ -301,10 +301,9 @@ has not given yet; such an item is built only after it.
 **The documents and the notes in code, held to their rules**
 
 16b. [ ] Every document held to `docs/README.md` §§ 2–3, above all D4, D5
-    and E1, one document at a time. Among them is `design.md`'s execution
-    row, which names the earlier tool as an origin. Where a rewrite takes
-    out the person's words, a decision whose reason no ADR records gets it
-    in an ADR. These are known:
+    and E1, one document at a time. Where a rewrite takes out the person's
+    words, a decision whose reason no ADR records gets it in an ADR. These
+    are known:
     - an error in a reading part or in a project's translator refusing
       prep, with a form no chain of translators reaches being an error
       (`workflow.md` §§ 2.4, 6);
@@ -1589,6 +1588,20 @@ the page can act as the person.
 
 Each step's questions are asked when it starts, each written in its
 step's entry: T's slice 4's, M8's, M4's, M9's, V's, and J's parked fixes.
+
+These belong to no step yet:
+
+- **Designing and tuning a calculation**, femkit's second use
+  ([`../design.md`](../design.md), *What femkit is for*). Editing each part
+  as text is built, and so are the person's scripts for the geometry, the
+  computed values, the translators and the observables. The person's own
+  code inside a solve is M8, and several physics in one calculation comes
+  after M9 (§ 4). To settle:
+  - how a calculation is put together and tuned on the page beyond editing
+    text, where [ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)
+    decision 6 allows no structured editing;
+  - whether M8 and several physics in one calculation move earlier in § 4's
+    order.
 
 ## 6. Decisions not yet in a contract
 

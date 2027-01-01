@@ -2,226 +2,376 @@
 
 **Role:** principle
 
-**Status:** current
+**Status:** current; what is not built yet is marked so
 
-**Authority:** mission, durable design values, the one glossary of femkit's names, the rules every stored scientific quantity follows, and the one register of settled choices, each line naming the ADR or contract that states it
+**Authority:** this document decides:
 
-femkit's purpose, in the person's words (2026-11-27): "femkit provide the
-hierarchical support and contractual agreement to bind all parties to work
-on the problem". The hierarchy is the project, its parts, its studies, their
-cases, each case's stages and runs, and its observables. The parties are the
-person, who writes the problem — the definitions, the geometry script, the
-physics, the mesh recipe, the study and `observe.py`; the engines, which
-solve and write their output; the person's scripts, which read that output
-and compute the results; and the environments and machines that run them.
-The contracts say what each party gives and receives: femkit checks each
-agreement before anything runs and each declared result after, and never
-does a party's work.
+- what femkit is for;
+- its design values;
+- the one glossary of its names;
+- the rules every stored scientific quantity follows.
 
-femkit exists to make a finite-element result inspectable and reproducible,
-from physical intent through visualization, on a workstation or an HPC cluster.
+It also lists every settled choice, each with the decision record (ADR) or
+the contract that states it. "You" is the scientist who uses femkit.
 
-- Explicit beats inferred: units, regions, coordinate systems, solver
-  capabilities, resource requests, and dataset choices are named.
-- Portable descriptions contain science; machine records contain machine facts.
-- An engine's input writer expresses the physical model; it never redefines it.
-- Raw solver output is retained. Parsed summaries add a view; they do not
-  replace evidence.
-- Each engine's accuracy is validated on easy problems whose exact answer is
-  known, and the two engines' consistency is shown. femkit fits and manages
-  no convergence rate. Fitting one is the engine's work and a research of
-  its own. A convergence study is the person's.
-- Observable averages, profiles, powers, and pattern comparisons carry more
-  scientific weight than a single mesh-node maximum.
+## What femkit is for
+
+femkit helps you build a finite-element calculation, run it, and trust what
+comes out. Every result can be traced back to the files it came from, and
+made again. Every design of femkit's is judged against this section first.
+
+**It serves two uses.**
+
+1. **Showing a calculation as a workflow.** femkit shows your calculation as
+   a chain you can follow, from the geometry to the results. You see what
+   each part holds, what feeds what, what has run, and what came out.
+2. **Designing and tuning a calculation.** You put a calculation together,
+   change any part of it, run it again, and compare. Where femkit's own
+   pieces are not enough, you add your own scripts. Where one physics is not
+   enough, you join several.
+
+What the second use has today, and what is still to come:
+
+- You write and change every part as text, in your own editor or on the
+  page. A change runs again only what depends on it.
+- Your scripts make the geometry, compute values, turn a solve's results into
+  another form, and compute your results.
+- You can compare two engines on one study. Comparing cases or studies is not
+  built yet (plan § 4, M9).
+- Submitting to a cluster's scheduler is not built yet (plan § 4, M4). There
+  you start a job by hand.
+- Your own code inside a solve is not built yet (plan § 4, M8).
+- Several physics in one calculation, and calculations that feed each other,
+  are not built yet (plan § 4, after M9).
+- How you will design and tune on the page, beyond editing text, is not
+  designed yet (plan § 5).
+
+**Who does what.**
+
+- You write the problem: the values, the geometry, the materials, the
+  physics, the mesh you want, what to compute, and your scripts. The science
+  is yours, and so is judging it.
+- The engine, Elmer or NGSolve, solves it.
+- femkit translates your description for the engine you choose, connects the
+  steps, and runs them on your workstation or a cluster. It checks that each
+  step gets what it needs and gives what it promised.
+- femkit never does the work of an engine, a mesher or your scripts.
+
+**How it is shaped.**
+
+- You describe a calculation once, without naming an engine. Any engine that
+  can solve it takes the same description.
+- What you compute is kept apart from how and where it runs (*Two layers*,
+  below).
+- Engines, schedulers and environments are described in data files. Adding
+  one adds a description, and a small piece of code where it needs one. The
+  code they all share stays as it is.
+
+**What goes first when two good things conflict.**
+
+- **A mistake in a file your study needs stops `study prep`**, before anything
+  is computed from it. Its observables and translators count too. This holds
+  even where part of the study could still run.
+- **A doubt about the science never stops a run.** The same holds for a doubt
+  about what a tool made, such as the sizes in a mesh. femkit reports it if
+  you ask, and you judge. These reports are not built yet (plan § 4, H).
+- **Fewer pieces are better than more.** femkit gains a piece, or an option
+  of its own, only when something you need fails without it. A tool's own
+  options are different: you set them yourself, and femkit passes them on as
+  you wrote them.
+
+Your way through femkit, step by step, is [`plans/plan.md`](plans/plan.md)
+§ 2.
+
+## Design values
+
+- **Say it, don't guess it.** Units, regions, coordinates, what an engine can
+  do, the computing resources and the choice of data are all named.
+- **Science and machines are described apart.** A description of a problem
+  holds no fact about a computer.
+- **Translating never changes the physics.** An engine's input says what you
+  wrote, and nothing else.
+- **The engine's own output is kept.** A summary is added beside it, and never
+  replaces it.
+- **Accuracy is shown on easy problems.** Each engine is tested on problems
+  whose exact answer is known, and the engines are compared with each other.
+  femkit fits no convergence rate. A convergence study is yours to write.
+- **One point proves little.** An average, a profile, a power or a compared
+  pattern says more than the largest value at one mesh node.
 
 ## Two layers
 
-The person, 2026-11-28: "the flowchart is A HIGH LEVEL HIERARCHICAL
-representation of the STRUCTURE OF THE CALCULATION. the implementation and
-instances are created when it is actually consolideated to be based on a
-selected engine"; and 2026-12-04: "abstract layer should be absolutely
-separated from how it runs".
-
-A calculation lives in two layers, and the line between them is hard
+A calculation has two layers
 ([ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)):
-the **design layer** is what a case is, decided by the person's files and
-the engine they choose, high level and engine-neutral up to the cases; the
-**run layer** is how a case runs, decided by the person's settings, the
-machine and the environments. The run layer reads the design layer and
-changes nothing in it. What each layer holds, the one rule between them,
-and the chain from the person's files and settings to the run folders are
-told once, in [`contracts/framework.md`](contracts/framework.md) §§ 7 and
-7.1.
 
-Before any engine is chosen stands one check, and it is engine-free (the
-person, 2026-11-28: "the only thing that make sense to me is to have a
-validation/check at higher level that checks if we have all
-required/dependent components ready and correct input/output matching
-before assigned to any engine"). `project check` validates the structure:
+- The **design layer** is *what* is computed. Your files decide it, with the
+  engine you choose. No engine enters it before the stages are made.
+- The **run layer** is *how and where* it runs. Your settings, the machine
+  and the environments decide it.
 
-- every required and dependent part is present and correct;
-- every reference resolves;
-- every input is matched to the output it takes, in type and unit: an
-  observable's definitions and groups to those the project has, a
-  physics' groups to what its component promises.
+```mermaid
+flowchart LR
+    F["your files"] --> D["design layer<br/>what is computed"]
+    E["the engine you choose"] --> D
+    D -->|"is read by"| R["run layer<br/>how and where it runs"]
+    M["your settings, the machine,<br/>the environments"] --> R
+    R --> O["runs and results"]
+```
 
-It also shows, as a fact, the engines whose routes can solve each study. A
-finding is a fact about the files: something missing, a name pointing at
-nothing, or a wrong form. femkit never judges the geometry, the physics or
-the design ([ADR 0033](decisions/0033-a-finding-is-a-fact.md)).
+The run layer reads the design layer and never changes it. So moving a
+calculation to another machine changes nothing in what it computes.
+
+The flowchart shows the design layer alone. The stages, folders and jobs are
+made when you prepare the study for an engine.
+[`contracts/framework.md`](contracts/framework.md) § 7 says what each layer
+holds and how one leads to the other.
+
+**The check comes before any engine.** `project check` needs no engine. It
+checks that:
+
+- every part the calculation needs is there and can be read;
+- every name points at something that exists;
+- every input fits what it is given, in type and unit.
+
+It also tells you which engines can solve each study. Everything it reports
+as wrong is a fact about your files: something missing, a name that points at
+nothing, a wrong form, or no value. It never judges your geometry, your physics or your
+design ([ADR 0033](decisions/0033-a-finding-is-a-fact.md)).
 
 ## Names
 
-This is the one glossary of femkit's names: the contracts, the code and the
-page use each name below for its one meaning, and the third column names
-what it replaces. A study's file already writes "step" for a physics step,
-`[steps.<name>]`, so "step" means only that, and a piece of a case's
-sequence is a **stage**. Where the code still uses a replaced name, the
-plan's item 14m lists it. The manual's
-"Words femkit uses" ([`manual/README.md`](manual/README.md)) explains each
-name the person meets, in their terms.
+Each name below has one meaning, in the contracts, the code and on the page.
+The third column lists the words it replaces. Where the code still uses one
+of those, the plan's item 14m lists it. The manual explains the names you
+meet, in its "Words femkit uses" ([`manual/README.md`](manual/README.md)).
+
+"Step" and "stage" are different things. A **step** is a piece of physics in
+your study. A **stage** is a piece of work in the chain that computes a case.
+
+### What is computed
 
 | name | what it is | replaces |
 |---|---|---|
-| **case** | one combination of values that changes the geometry or the mesh | — |
-| **set** | one entry of a case's loop | point, entry |
-| **phase** | geometry, mesh, solve, observables: the flowchart's four | conceptual step |
-| **solver phase** | a piece of a solve's work as its parser names it, which the monitor counts: Elmer's assembly and solve of each solver; the pieces femkit's main loop names as it begins each | a solve's phase |
-| **stage** | one piece of a case's sequence, which runs one tool in one folder | step, block, building block |
-| **step** | a study's physics step, `[steps.<name>]` | — |
-| **route** | an engine's stages from the geometry to the solve | the engine's `plan` |
-| **tool** | what does a stage's work: a mesher, a converter, an engine, the person's script | filler, filler type, maker, provider |
-| **map**, **row**, **outcome** | an engine's table; one key's line in it; what becomes of that key: written, or `unsupported`, its row saying why the engine lacks it | a recipe's `status`, a match line, fidelity, abilities |
-| **hook** | a map row's code, for what data cannot say; it has no other meaning | — |
-| **record** | what a stage is made from, its `stage.json` | `made_from`, identity, card, a maker's file |
-| **stage ID** | the SHA-256 of a stage's record; "fingerprint" stays for files and installs | — |
-| **card** | a box on the page | — |
-| **port** | a connector on a card: a field or a file its node takes or gives | slot |
-| **stage folder** | a stage's folder | calculation folder, step folder |
-| **run**, **result** | one execution, `run-N`; how it ended | a run's "outcome" |
-| **job**, **job folder**, `job.sh` | what one script runs, the geometry job or a case's job; its folder; that script | launch folder, batch, sequence, submission, walk |
-| **run script**, `run.sh` | one stage's script | — |
-| **machine** | where a job runs, and its record | target, record |
-| **environment**, **GPU environment** | where a tool runs | `provided_by`, `own`, `within`, `parser.read`, the "-cuda twin" |
-| **family** of environments, **plain environment** | the environments one definition makes: its plain one, named as its file, and its GPU environment, which its `[cuda]` part names ([`contracts/envs.md`](contracts/envs.md) § 3.5). Not a formulation's family ([`contracts/models.md`](contracts/models.md) § 4) | category, variant, twin |
-| **takes from**, **linked** | an input from an earlier stage; linked into the run | share, placed, through |
-| **opener** | femkit's standard-library program that, as a run starts, links what its stage takes from and records what it read | filling program, `opening`, fill |
-| **writer input** | what the map hands an engine's write | handed, `Handed` |
-| **level** | a group's, and nothing else: how many dimensions it lies below its component's frame — `body`, `boundary`, `two_below`, `three_below` ([`contracts/translation.md`](contracts/translation.md) § 4) | a section's level |
-| **keeps** | the levels of group a mesher or a converter keeps; a route keeps those that all its stages keep | hands, `KEPT` |
-| **written for** | what a section of an engine's input is written once for: the case, each step, each physics or each group ([`contracts/translation.md`](contracts/translation.md) § 6.4) | a section's level |
-| **design layer**, **run layer** | what a case is; how it runs | description, structure, translation, execution |
-| **the API** | femkit's one entry | door, as that entry |
-| **in a job**, **held back**, **blocked**, **open stage** | a folder a running job holds; a stage the engine prep was asked for cannot take, its state `held_back`; a stage that takes from a held-back or a blocked stage, its state `blocked`; a stage its job can still run, not finished and neither held back nor blocked ([`contracts/jobs.md`](contracts/jobs.md) § 5.5). Not the warning `match-open`, an `unsupported` line no customization covers, which holds its solve back ([`contracts/models.md`](contracts/models.md) § 7) | held, runnable |
-| **validation card**, **validation**, **notice** | a study's optional `[validation]` table, turned on or off by its key `enabled`, and the card the flowchart draws of it, as the mesh card is a recipe and its card; one of the validations it chooses, declared in `femkit/data/validations/`, which reports what a tool made beside what the person asked; one thing a validation reports, information alone, never a finding, and never a row of the page's stack, which is a notification ([`contracts/validation.md`](contracts/validation.md); not built yet, plan § 4, H). Not `env validate`, a value's validation by its schema, or the accuracy proofs of [`contracts/testing.md`](contracts/testing.md) | a check of the person's design |
-| **format page** | a page of `docs/formats/`: every field of one kind of file, written by `femkit schema docs` from femkit's source, never kept in git | reference page, the reference |
+| **case** | One combination of the values that change the geometry or the mesh. | — |
+| **set** | One entry of a case's loop: one combination of the other values. | point, entry |
+| **step** | One piece of physics in a study, `[steps.<name>]`. | — |
+| **phase** | One of the flowchart's four parts: geometry, mesh, solve, observables. | conceptual step |
+| **stage** | One piece of a case's work, which runs one tool in one folder. | step, block, building block |
+| **tool** | What does a stage's work: a mesher, a converter, an engine or your script. | filler, filler type, maker, provider |
+| **route** | The stages an engine needs, from the geometry to the solve. | the engine's `plan` |
+| **solver phase** | A part of a solve's work, as the engine's parser names it, which the monitor counts. | a solve's phase |
+| **record** | What a stage is made from, written in its `stage.json`. | `made_from`, identity, card, a maker's file |
+| **stage ID** | The SHA-256 of a stage's record. "Fingerprint" is the word for files and installs. | — |
+| **takes from** | A stage uses what an earlier stage made. | share, placed, through |
+| **design layer** | What is computed. | description, structure, translation |
+| **run layer** | How and where it runs. | execution |
+
+### Translating for an engine
+
+| name | what it is | replaces |
+|---|---|---|
+| **map** | An engine's table, which says how it takes each thing you write. | abilities |
+| **row** | One line of a map, for one key. | a recipe's `status`, a match line |
+| **outcome** | What becomes of a key: written, or `unsupported` with the reason. | fidelity |
+| **hook** | A row's own code, for what data cannot say. | — |
+| **writer input** | What femkit hands to the code that writes an engine's input. | handed, `Handed` |
+| **level** | How many dimensions a group lies below its component's frame: `body`, `boundary`, `two_below` or `three_below` ([`contracts/translation.md`](contracts/translation.md) § 4). | a section's level |
+| **keeps** | The levels of group that a mesher or a converter does not lose. A route keeps those that all its stages keep. | hands, `KEPT` |
+| **written for** | What a section of an engine's input is written once for: the case, each step, each physics or each group ([`contracts/translation.md`](contracts/translation.md) § 6.4). | a section's level |
+
+### Running
+
+| name | what it is | replaces |
+|---|---|---|
+| **stage folder** | The folder one stage runs in. | calculation folder, step folder |
+| **run** | One execution of a stage, in its folder `run-NNN`. | — |
+| **result** | How a run ended. | a run's "outcome" |
+| **run script**, `run.sh` | The script that runs one stage. | — |
+| **job** | What one launch runs: a study's geometry job, or the job of one case. | launch folder, batch, sequence, submission, walk |
+| **job folder** | A job's folder. | launch folder |
+| **`job.sh`** | The script that runs a job. | walk |
+| **linked** | An earlier stage's file, made available in a run's folder by a link. | share, placed, through |
+| **opener** | femkit's small program that, as a run starts, links the files it needs and records what it read. | filling program, `opening`, fill |
+| **machine** | Where a job runs, with the record of what that computer has. | target, record |
+| **environment** | The set of installed software a tool runs in. | `provided_by`, `own`, `within`, `parser.read` |
+| **family** of environments | The environments one definition makes: the plain one and its GPU one ([`contracts/envs.md`](contracts/envs.md) § 3.5). A formulation's family is another thing ([`contracts/models.md`](contracts/models.md) § 4). | category, variant |
+| **plain environment** | A family's environment without GPU support, named as its file. | — |
+| **GPU environment** | A family's environment with GPU support, named by its `[cuda]` part. | twin, the "-cuda twin" |
+
+### States and messages
+
+| name | what it is | replaces |
+|---|---|---|
+| **in a job** | A folder that a running job is using. | held |
+| **held back** | A stage that the chosen engine cannot take; its state is `held_back`. | held |
+| **blocked** | A stage that needs a held-back or a blocked stage; its state is `blocked`. | — |
+| **open stage** | A stage its job can still run: not finished, not held back and not blocked ([`contracts/jobs.md`](contracts/jobs.md) § 5.5). | runnable |
+| **`match-open`** | The warning that a line is `unsupported` and no customization covers it, so its solve is held back ([`contracts/models.md`](contracts/models.md) § 7). | — |
+| **validation** | A report on what a tool made, set beside what you asked for ([`contracts/validation.md`](contracts/validation.md); not built yet, plan § 4, H). It is not `env validate`, the check of a value, or the proof of an engine's accuracy. | a check of the person's design |
+| **validation card** | A study's `[validation]` table, where you choose its validations, and the card the flowchart draws of it. | — |
+| **notice** | One thing a validation reports. It is information, never an error, and not one of the page's notifications. | — |
+
+### The page and the documents
+
+| name | what it is | replaces |
+|---|---|---|
+| **card** | A box on the page. | — |
+| **port** | A connector on a card: something the card takes or gives. | slot |
+| **the API** | The one way into femkit, for the command line and the page alike. | door, as that entry |
+| **format page** | A page of `docs/formats/`, which lists every field of one kind of file. `femkit schema docs` writes it, and git never keeps it. | reference page, the reference |
 
 ## Scientific data
 
-These rules hold for every model, study and result femkit stores; the contract
-that defines those files, [`contracts/models.md`](contracts/models.md), follows
+These rules hold for every model, study and result femkit stores.
+[`contracts/models.md`](contracts/models.md) defines the files that follow
 them.
 
-- Physical intent, a study's questions, one resolved case, the solver input
-  prepared from it, one run and its interpretation are separate files, each
-  with one writer. Prepared input is evidence, never the source of intent.
-- A stored dimensional quantity has an explicit value and unit. Internally one
-  documented convention holds — SI, with angles in degrees so that a written
-  angle stays exact; conversion for display happens only at a surface.
-- Geometry is written in one Cartesian, right-handed frame and declares its
-  named regions. A plane is a point and a normal, never a label such as
+- **Each thing has its own file.** What you want, the questions you ask, one
+  worked-out case, the engine's input, one run and its interpretation are
+  separate files, each with one writer. The engine's input is evidence of
+  what femkit wrote for it. It is never where your intent is read from.
+- **Every quantity with a dimension has a value and a unit.** Inside, femkit uses SI, with
+  angles in degrees so that an angle you write stays exact. Values are
+  converted for display only where they are shown.
+- **Geometry has one frame.** It is Cartesian and right-handed, and its
+  regions have names. A plane is a point and a normal, never a label such as
   "YZ-like".
-- Material data records its source, independent variable, interpolation rule,
-  complex-value convention and valid range.
-- An option one engine needs lives under that engine's own name and never changes
-  the meaning of a common field. Nothing is approximated silently. How an
-  engine takes each element is said. What an engine cannot take is not
-  written, and the person is told why.
-- Every reported observable declares what it reads and what it gives, with
-  its unit; how it reduces the solver's output is the person's own function,
-  which reads the standard forms its `takes` names, or the engine's own
-  files ([`contracts/models.md`](contracts/models.md) § 5.2); femkit runs
-  it, records it and checks what it returns.
-- Process success, the solver's own convergence, accuracy against an exact
-  answer, mesh convergence and physical validity are different statements: a
-  run says the first two, femkit proves the third on easy benchmarks, and
-  the last two are the person's judgement.
-- Raw solver output stays beside parsed summaries.
+- **Material data says where it comes from.** It states its source, its
+  variable, how it is interpolated, the sign convention of its complex
+  values, and the range it holds in.
+- **An engine's own option is named after that engine.** It never changes
+  what a shared setting means.
+- **Nothing is approximated silently.** femkit says how an engine takes each
+  thing you wrote. What the engine cannot take is not written, and you are
+  told why.
+- **Every observable states what it takes and what it gives, with its unit.**
+  How it gets from one to the other is your own function. femkit runs it,
+  records it and checks what it returns
+  ([`contracts/models.md`](contracts/models.md) § 5.2).
+- **"It worked" has five meanings, kept apart:**
+  - the program finished, which a run tells you;
+  - the solver converged, which a run tells you;
+  - the engine is accurate, which femkit shows on easy problems with an exact
+    answer;
+  - the mesh is fine enough, which you judge;
+  - the physics is right, which you judge.
 
 ## Settled choices
 
-Every decision in force, once, with the ADR or contract section that states
-it; a superseded decision is not listed. A new decision gets its line in the
-same change that writes it into its ADR or contract.
+Every decision in force is here once, in short. The ADR or the contract named
+beside it states it in full. A decision that was replaced is not listed. A
+new one gets its row in the change that writes it into its ADR or contract.
 
-| topic | choice |
-|---|---|
-| name | `femkit`, everywhere: the package, the command, the variables, the directories ([ADR 0001](decisions/0001-project-name-femkit.md)) |
-| engines | Elmer and Netgen/NGSolve, each built from pinned sources in its own environment: an established, deployed release before a feature-new one, and upstream sources never patched ([ADR 0003](decisions/0003-ngsolve-stability-first-baseline.md), [ADR 0004](decisions/0004-elmer-stability-first-baseline.md); [`contracts/envs.md`](contracts/envs.md) § 3.2) |
-| GPU builds | an engine's GPU environment beside its plain one, one family from one file, installed only on request ([`contracts/envs.md`](contracts/envs.md) § 3.5); which one a job uses is [`contracts/jobs.md`](contracts/jobs.md) § 1.3's ([ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 2 and 6) |
-| toolchains | each environment its own, its MPI included, proven inside its prefix before any source is fetched; each version pin written once, a recipe naming another tool's list rather than copying it ([`contracts/envs.md`](contracts/envs.md) § 3.3; [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 2) |
-| entering an environment | one clean start, then the manager's own `run`, or the person's preamble and activation, as a run script and the web server's child enter ([`contracts/envs.md`](contracts/envs.md) §§ 5.4, 5.5) |
-| build generator | femkit names no CMake generator; each project's own default applies ([ADR 0007](decisions/0007-cmake-default-generator.md); [`contracts/envs.md`](contracts/envs.md) § 3.4) |
-| package manager | the conda family, driven through declared manager kinds: conda manages, the recipe decides ([`contracts/envs.md`](contracts/envs.md) §§ 3.8, 5.3) |
-| an installed environment | is read with the manager its manifest says built it ([`contracts/envs.md`](contracts/envs.md) § 6.1) |
-| definitions | engines, environments, managers and schedulers are data under a schema; adding an engine adds data and one small adapter ([`contracts/definitions.md`](contracts/definitions.md) § 1) |
-| a shipped definition | is never overridden by a person's copy; a machine that needs another value gets it as a declared option, chosen in `config.toml` ([`contracts/definitions.md`](contracts/definitions.md) § 1) — the one exception the page's theme, which the person's `theme.toml` overlays as declared ([ADR 0029](decisions/0029-the-persons-theme.md); [`contracts/config.md`](contracts/config.md) § 3.3) |
-| schedulers | SLURM first, its language declared in a scheduler kind file ([`contracts/jobs.md`](contracts/jobs.md) § 7) |
-| design basis | state machines: state observed from durable facts, one closed table per machine, operations as event logs ([`contracts/framework.md`](contracts/framework.md) § 3) |
-| layers | surfaces → registry → domains → programs and readers → core, the programs and readers being the code that runs inside an environment; each one-way rule has one home, held by design and by review, and no test reads code ([`contracts/framework.md`](contracts/framework.md) § 1, [`contracts/testing.md`](contracts/testing.md) § 3) |
-| requests, the machine's record, results | execution runs the request; what the machine's record measured is shown, never a veto; a missing statement, or one that contradicts the record, is refused ([`contracts/framework.md`](contracts/framework.md) § 4) |
-| refusals | each of a kind, with a code and the subject it is about; a statement the work needs and nobody made — a setting, the package manager, a scheduler's kind or command — is `Unstated`, naming what does not exist a `UsageError`, making what exists already `Refused` ([`contracts/core.md`](contracts/core.md) § 9) |
-| results | each a report — its rows, findings and next steps as data — that the terminal writes and the page draws ([`contracts/web.md`](contracts/web.md) § 7.7) |
-| surfaces | the command line (click) and the web page (flask, with a React application built in the `web` environment where it is served, never kept in git), both generic adapters over the same operations ([ADR 0009](decisions/0009-web-front-end.md); [`contracts/api.md`](contracts/api.md), [`contracts/web.md`](contracts/web.md)) |
-| the page's diagrams | a node editor: React Flow draws the cards and their wires, ELK proposes the first positions from the graph's declared order, in a worker, and the person places every card ([ADR 0023](decisions/0023-react-flow-draws-elk-places.md); [`contracts/web.md`](contracts/web.md) §§ 2.2, 2.4, 10.1) |
-| the page's text editor | CodeMirror 6, one element for viewing and editing a part's file: each finding at its key, a key's help on hover, its allowed values suggested as the person types, the file exactly what was typed ([ADR 0024](decisions/0024-codemirror-text-editor.md); [`contracts/web.md`](contracts/web.md) § 9.2) |
-| serving | on a cluster login node the web server listens on a Unix socket; its token travels in the address's fragment, never in a cookie; a supervisor whose application exits by itself ends too ([`contracts/web.md`](contracts/web.md) §§ 4–5) |
-| field visualization | interactive field rendering is ParaView's; an engine writes its own fields, ParaView-readable where its input writer asks for it, and femkit checks they are there and reads none of them; femkit runs the person's observables functions, which reduce each case's solution, and the analyses ([ADR 0002](decisions/0002-paraview-visualization-boundary.md), amended by [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md)) |
-| the person's files | femkit changes no file the person wrote — but through the page's plain text editor, saving exactly what they typed, and in a demo, which `project demos` replaces on their yes, moving their changes aside — and writes only the new files they ask for and its own outputs; it moves a project whole only on their command, and deletes none ([ADR 0015](decisions/0015-the-persons-files.md), [ADR 0018](decisions/0018-one-graph-from-description-to-execution.md), [ADR 0028](decisions/0028-one-root-demos-no-test-switches.md), [ADR 0031](decisions/0031-managing-projects.md); [`contracts/projects.md`](contracts/projects.md) § 7) |
-| templates | one set, in `femkit/data/templates/`: the settings file's, and whole, working projects written by hand, which are also femkit's examples, its formulations' benchmarks and its tests' projects; a new project is a copy of one, or of one of the person's projects ([ADR 0015](decisions/0015-the-persons-files.md); [`contracts/projects.md`](contracts/projects.md) § 7) |
-| the page | shows a project's structure, each part's text with the help of every key, its findings and the templates to copy; the graph and the help are derived from the files and the schemas, never stored ([ADR 0010](decisions/0010-describe-the-system.md) decision 4, [ADR 0015](decisions/0015-the-persons-files.md); [`contracts/web.md`](contracts/web.md) § 2) |
-| where nodes stand | the page's alone, never project data and never stored: a position says nothing of what connects to what; the diagram arranges itself and the person moves cards freely ([`contracts/projects.md`](contracts/projects.md) § 2, [`contracts/web.md`](contracts/web.md) § 2.2) |
-| projects | one projects root, set in `config.toml`, holds the global material library and the projects; a command names a project as a whole; a project is one folder, which moves whole ([ADR 0011](decisions/0011-project-structure.md); [`contracts/projects.md`](contracts/projects.md) § 1) |
-| a project's parts | a fixed tree, each part in its own file; a component is one geometry, its contract and its material assignment; physics and mesh recipes name groups, and a study pairs them with a component, the pairing checked before anything runs; an observables part reads studies; a name is a path, and a folder only groups ([ADR 0011](decisions/0011-project-structure.md), [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`contracts/projects.md`](contracts/projects.md) §§ 2–3) |
-| the layout | each part kind's folder, file, schema, writer and scope, declared as data and read by the door, the graph, the checks and the page ([ADR 0011](decisions/0011-project-structure.md); [`contracts/projects.md`](contracts/projects.md) § 4) |
-| one door | only `femkit/projects/` forms a path in a project or reads its files, the jobs domain writing inside the run folder it hands over; each part loads on its own, and a broken one is a finding on it ([ADR 0011](decisions/0011-project-structure.md); [`contracts/projects.md`](contracts/projects.md) § 6) |
-| project commands | the project domain's commands, `project new` to `project archive`, `project save` and `project upload` the page's alone ([ADR 0031](decisions/0031-managing-projects.md); [`contracts/projects.md`](contracts/projects.md) § 7, [`contracts/models.md`](contracts/models.md) § 11.1, [`contracts/workflow.md`](contracts/workflow.md) § 7) |
-| two layers | the person's files and the flowchart are the calculation's structure, engine-neutral, and its stages, folders and jobs are made only when it is prepared for a chosen engine, where it runs never changing what it is (§ Two layers above; [ADR 0027](decisions/0027-the-translation.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 1; [`contracts/framework.md`](contracts/framework.md) § 7) |
-| findings | a finding is a fact about the person's files — something missing, a name pointing at nothing, a wrong form, no translation, no value — and femkit never judges the geometry, the physics, the material data or the design ([ADR 0033](decisions/0033-a-finding-is-a-fact.md); [`contracts/projects.md`](contracts/projects.md) § 6; [`contracts/models.md`](contracts/models.md) §§ 4.3, 5.1, 6.4, 13; [`contracts/materials.md`](contracts/materials.md) § 6) |
-| validation | information you ask for: a study's validation card, `[validation]`, on or off by its key `enabled` (off, the workflow bypassing it), or not added; each validation declared as data with its tools, its stage beside the stage it looks at, which nothing takes from and which counts for no job's end; its notices say what was measured, what was asked and what it cannot tell, never a finding, a grade or advice; not built yet (plan § 4, H) ([ADR 0038](decisions/0038-validation-is-information-you-ask-for.md); [`contracts/validation.md`](contracts/validation.md)) |
-| geometry | the person's Gmsh script, wrapped by a contract checked before and after it runs; one geometry stage per content, serving every engine's route; each stage of a case wraps a tool so ([`contracts/workflow.md`](contracts/workflow.md)); a CAD file is imported by a script under the same contract ([ADR 0013](decisions/0013-geometry-scripts.md); [`contracts/geometry.md`](contracts/geometry.md) §§ 2–4, 6) |
-| the mesh | the mesh recipe is an engine-neutral description naming no mesher, which each engine's route realises its own way — its meshes its own, the stage that makes the engine's mesh writing the one report of each group's regions — and every group name a solve's input uses is held to the mesh's before the engine runs ([ADR 0027](decisions/0027-the-translation.md) decisions 1, 4; [`contracts/mesh.md`](contracts/mesh.md) §§ 1, 2, 3, [`contracts/workflow.md`](contracts/workflow.md) § 2.3, [`contracts/translation.md`](contracts/translation.md) § 14.6) |
-| curved geometry in NGSolve | Netgen meshes for NGSolve, from the shared geometry's shapes, in a meshing stage of NGSolve's route run in the `ngsolve` family's environment, and bent by the solve from the same shapes, which Netgen gives on, to the geometry order ([ADR 0017](decisions/0017-netgen-curves-ngsolve-geometry.md), [ADR 0035](decisions/0035-an-engine-script-is-a-library-and-tables.md) decisions 10 and 11; [`contracts/mesh.md`](contracts/mesh.md) § 3) |
-| execution | the earlier tool's run design, copied where it serves: stage folders, each run of one by its run script, linked and recorded as it starts, observed from its own records, and each job's folder run by `bash job.sh` with or without femkit, all of it decided at prep ([ADR 0016](decisions/0016-every-step-runs-from-a-run-folder.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 4, 6 and 7; [`contracts/jobs.md`](contracts/jobs.md)) |
-| workflow | one graph from description to execution: a case's stages declared as data, typed artifacts between them, each study its own stages — its geometries serving every engine that solves it, each engine's meshes and solves kept apart — and femkit doing no stage's work itself ([ADR 0018](decisions/0018-one-graph-from-description-to-execution.md), [ADR 0020](decisions/0020-each-engine-its-own-stages.md), [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`contracts/workflow.md`](contracts/workflow.md)) |
-| what a stage is made from | its record holds what it depends on alone: its inputs, the stages it takes from, the person's files it brings and the engine, each part's fingerprint kept apart by its name; never where it runs, its machine, a process count, threads or GPUs, femkit's code, how its environment is installed, a whole route or a part of a declaration it does not read. A change to femkit's code makes no stage anew and changes nothing in a prepared folder, which the person prepares again to run the newer code ([ADR 0036](decisions/0036-a-card-is-made-from-what-it-depends-on.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 1 and 8; [`contracts/workflow.md`](contracts/workflow.md)) |
-| reading a project | a project's parts are read in sections, from what they share to what they compute — Definitions, Component, Physics, Mesh, Study, Results — and every card of a diagram shows one plain word of a closed list; loading and checking keep the chain's order ([ADR 0019](decisions/0019-section-order-block-states-axes-together.md); [`contracts/projects.md`](contracts/projects.md) § 4, [`contracts/web.md`](contracts/web.md) § 7.6) |
-| getting ready to run | one prep step, `study prep`, the one command that prepares, the command line's and the page's alike, plans the cases and — once an engine is chosen — every stage of its route and their jobs whole before anything is written, each job's request and scheduler header among them; each run takes what it builds on at its start ([ADR 0022](decisions/0022-one-prep-step.md), [ADR 0027](decisions/0027-the-translation.md) decision 5; [`contracts/workflow.md`](contracts/workflow.md) § 7) |
-| jobs | one job per case and engine, holding that case's stages after its geometry in their order, beside the study's one geometry job, each launched by the person and none started by another's end ([ADR 0027](decisions/0027-the-translation.md) decisions 2, 9; [ADR 0032](decisions/0032-one-job-per-case.md); [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 4 and 6; [`contracts/jobs.md`](contracts/jobs.md) §§ 1–2) |
-| a solver's input | femkit hands each engine's input writer every value converted into the engine's units with its origin, and the writer returns the form of its input, which femkit renders with each origin above the line it gives and checks against its own list ([ADR 0027](decisions/0027-the-translation.md) decision 4; [`contracts/translation.md`](contracts/translation.md) § 7, [`contracts/core.md`](contracts/core.md) § 11.1) |
-| an engine whose input is a program | femkit writes the case as tables, never code, and femkit's one program package runs the case's steps, each by one call to a module of the engine's library ([ADR 0035](decisions/0035-an-engine-script-is-a-library-and-tables.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 5; [`contracts/translation.md`](contracts/translation.md) § 12) |
-| the translation | the keys the person writes, each engine's map as data, the engine's grammar, which spells and decides nothing, and each line's outcome, written or `unsupported` ([ADR 0034](decisions/0034-the-translation-is-a-map.md); [`contracts/translation.md`](contracts/translation.md)) |
-| a value varying in space | a field's formula in femkit's one small grammar, its dimension checked and never evaluated, or data over the coordinates, handed by reference and interpolated by the engine — each engine spelling a formula by its declared syntax table ([ADR 0027](decisions/0027-the-translation.md) decision 3; [`contracts/core.md`](contracts/core.md) § 11.1, [`contracts/models.md`](contracts/models.md) § 3) |
-| shared values | definitions: each a typed number with its unit, or computed by a Python function in the project's `definitions.py` reading `defs.<name>`; femkit converts every unit, and no physical quantity in the person's files is written as text — a field's formula's quantities are the definitions it names ([ADR 0021](decisions/0021-definitions.md), [ADR 0027](decisions/0027-the-translation.md) decision 3; [`contracts/models.md`](contracts/models.md) § 3) |
-| sweeps | Axes are crossed. A value computed from another is a computed definition. Values no function relates step together in a named group ([ADR 0019](decisions/0019-section-order-block-states-axes-together.md); [`contracts/models.md`](contracts/models.md) § 5.1) |
-| the geometry file | `geometry.xao`, the OpenCASCADE shapes with their groups, written by the person's script where femkit names it ([ADR 0016](decisions/0016-every-step-runs-from-a-run-folder.md) decision 13; [`contracts/geometry.md`](contracts/geometry.md) §§ 2, 7) |
-| calculations | There is one solver-neutral model, in a closed list of formulations. Each formulation has its science document and benchmark set. The model is matched against each engine's map. Every limitation is shown. What an engine cannot take is customized at a declared extension point, or solved by another engine ([ADR 0008](decisions/0008-one-model-declared-abilities.md), [ADR 0034](decisions/0034-the-translation-is-a-map.md); [`contracts/models.md`](contracts/models.md) §§ 4, 6–8) |
-| formulations | a family — the equations — and a step kind — the kind of calculation — each declared as data; several physics in one engine are solved in turn, as a study's steps, or together, joined by declared couplings; a step of one physics names it by one name in the study's file, and femkit holds every step's physics as a list ([`contracts/models.md`](contracts/models.md) §§ 4, 5.1) |
-| each stage's environment | its own, a row of the run layer's one table of where each tool runs: a family of environments by its name, or `engine`, the family of the engine prepared for; no stage is merged into another; an engine's environment may also hold the other tools of its cases, so the table may name `engine` for any of them, and a case then runs in one environment ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) decision 1, [ADR 0027](decisions/0027-the-translation.md) decisions 1, 15, [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 2–3; [`contracts/jobs.md`](contracts/jobs.md) § 1.3) |
-| the engine that solves | named by no file: chosen when a study is solved, `study prep --engine`, and switched at any time; one engine solves a run, every engine the same cases, each engine's solves kept apart; an engine's own options in the study's table named after it, `[elmer.solver]`, `[ngsolve.inverse]`, handed to it alone as written; its customizations and truncations under `[solve.<engine>]`; physics in different engines are different studies, one taking another's result; comparing engines is an analysis of two engines' solves of one study ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`contracts/models.md`](contracts/models.md) §§ 4.5, 5.1, 10.2) |
-| a case | the component, the physics, the materials' data, the mesh recipe, the numerics and one axis point; nothing of an engine enters it — what is bound to one lives in the study's `[solve]`, under the engine's name — and nothing observed enters it ([ADR 0008](decisions/0008-one-model-declared-abilities.md); [`contracts/models.md`](contracts/models.md) § 5.3) |
-| proof | a row of an engine's map counts as proven once its formulation's benchmark set, easy problems with a known exact answer, passes in that environment, with no convergence rate fitted; not built yet (plan § 4, T, slice 5) ([ADR 0008](decisions/0008-one-model-declared-abilities.md), [ADR 0027](decisions/0027-the-translation.md) decisions 17–18; [`contracts/models.md`](contracts/models.md) § 6.3) |
-| observables | after the study: an observables part reads the studies whose components promise the groups it takes, each observable a typed value computed by the person's function in `observe.py`, in femkit's `toolbox` environment, in a stage of its own after each solve, femkit checking what it returns ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`contracts/models.md`](contracts/models.md) §§ 5.2, 10.1; [`contracts/translation.md`](contracts/translation.md) § 13.5) |
-| stored outputs | every declared output femkit keeps is one store, the one door for netCDF — one writer, one reader — each file holding its `schema`, metadata and provenance by the CF conventions ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) decision 6; [`contracts/models.md`](contracts/models.md) § 3) |
-| names | one glossary, § Names above; "translator" is an output translator alone; an engine's code that writes its solver's input is its parser's `write`, the engine's grammar; a stage turned into its stage folder is folder writing ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) decision 10; [ADR 0034](decisions/0034-the-translation-is-a-map.md)) |
-| coordinates | a physics and a mesh recipe carry each coordinate's unit; only the geometry script's own numbers are bare ([`contracts/models.md`](contracts/models.md) § 3) |
-| materials | femkit's own format, one property list naming each property once and in each source, an engine's keyword for it a row of that engine's map; a project's own material first, then the global library's, `GLOBAL/` naming the global one; every case holds the data it used; an importer keeps the source and writes a new material, never into one ([ADR 0014](decisions/0014-materials.md); [ADR 0027](decisions/0027-the-translation.md) decision 25, [ADR 0034](decisions/0034-the-translation-is-a-map.md); [`contracts/materials.md`](contracts/materials.md)) |
-| material data | a dataset without its source, convention or range is a finding while it is written, and refused by `study prep` ([`contracts/materials.md`](contracts/materials.md) § 3) |
-| material forms | a dataset is a value, a table with its digest, or a dispersion model from a closed list — first `sellmeier` and `drude_lorentz`; its meaning, conventions and conversions are one science document ([`contracts/materials.md`](contracts/materials.md) §§ 2–3; [`science/material-data.md`](science/material-data.md)) |
-| a prepared stage's folder | a stage folder, in the study's run folder for one machine, which is what is copied to another machine ([ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 6 and 7; [`contracts/jobs.md`](contracts/jobs.md) § 1, [`contracts/projects.md`](contracts/projects.md) § 2) |
-| femkit's own files | one root, femkit's home, `FEMKIT_HOME`, else `~/.local/share/femkit`: every folder femkit writes on its own account derives from it; what lies outside it is listed once, in [`contracts/config.md`](contracts/config.md) § 2 ([ADR 0028](decisions/0028-one-root-demos-no-test-switches.md)) |
-| a test's femkit | the person's femkit with a home of its own, as every scratch run is, and, where it needs them, definitions of its own through its context — the same code reading another folder; no variable or branch of femkit's exists for a test, and femkit fills every context from its shipped definitions ([ADR 0028](decisions/0028-one-root-demos-no-test-switches.md); [`contracts/testing.md`](contracts/testing.md) § 2.1) |
-| demos | each project template placed in the projects root as a demo, `demos/<template>`, an ordinary project the person opens and runs, and where an engine is proven on femkit's benchmarks; replaced only by `project demos`' plan, on the person's yes, what it takes out moved aside inside the demo, never deleted ([ADR 0028](decisions/0028-one-root-demos-no-test-switches.md); [`contracts/projects.md`](contracts/projects.md) § 7) |
-| a project's packages | the conda or pip packages a project's scripts import beyond their environment, listed once in the project file's `[packages]`, which names no environment; installed on each machine, beside femkit's own set, into the environments [`contracts/models.md`](contracts/models.md) § 2 names, never a package femkit's recipe holds; or a zip module in the project's `modules/` folder ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 3; [`contracts/models.md`](contracts/models.md) § 2, [`contracts/envs.md`](contracts/envs.md) § 3.6) |
-| the development tools | opt-in records of the environment they run in, taken only with `--with-dev-tools`; the basic tier's runner alone plainly in the control environment; the web tier's started inside `web` by `femkit web test` ([`contracts/envs.md`](contracts/envs.md) § 3.7; [`contracts/testing.md`](contracts/testing.md) § 4.1) |
-| the page's theme | the person's to choose: their `theme.toml`, in the shipped theme's own format, laid over it and read by the one theme model, with femkit's theme and a colour-blind preset written as templates to copy ([ADR 0029](decisions/0029-the-persons-theme.md); [`contracts/web.md`](contracts/web.md) § 10.3) |
+### Your projects and files
+
+| topic | choice | stated in |
+|---|---|---|
+| projects | One folder, the projects root, holds your projects and the materials they share. A project is one folder, which moves whole. | [ADR 0011](decisions/0011-project-structure.md); [`projects.md`](contracts/projects.md) § 1 |
+| a project's parts | Each part has its own file in a fixed tree. Physics and mesh recipes name groups, and a study pairs them with a component. | [ADR 0011](decisions/0011-project-structure.md), [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`projects.md`](contracts/projects.md) §§ 2–3 |
+| the layout | One table in data says where each kind of part lies, its format and who writes it. All of femkit reads that table. | [ADR 0011](decisions/0011-project-structure.md); [`projects.md`](contracts/projects.md) § 4 |
+| one way in | Only `femkit/projects/` finds and reads a project's files. The run layer writes only inside the run folder it is handed. | [ADR 0011](decisions/0011-project-structure.md); [`projects.md`](contracts/projects.md) § 6 |
+| a broken part | Each part loads on its own, so a broken one is reported and the others still load. | [ADR 0011](decisions/0011-project-structure.md); [`projects.md`](contracts/projects.md) § 6 |
+| the files you write | femkit never changes them, with three exceptions. The page's editor saves exactly what you typed, and an upload or `project demos` replaces a file only when you say yes. | [ADR 0015](decisions/0015-the-persons-files.md), [ADR 0018](decisions/0018-one-graph-from-description-to-execution.md), [ADR 0028](decisions/0028-one-root-demos-no-test-switches.md); [`projects.md`](contracts/projects.md) § 7 |
+| moving and deleting | femkit moves a project only when you ask, and deletes none. | [ADR 0031](decisions/0031-managing-projects.md); [`projects.md`](contracts/projects.md) § 7 |
+| project commands | `project new` to `project archive` manage projects. Saving and uploading a file are the page's alone. | [ADR 0031](decisions/0031-managing-projects.md); [`projects.md`](contracts/projects.md) § 7, [`models.md`](contracts/models.md) § 11.1, [`workflow.md`](contracts/workflow.md) § 7 |
+| templates | Project templates are whole, working projects, and a new project is a copy of one or of a project of yours. They also serve as femkit's examples, benchmarks and test projects. | [ADR 0015](decisions/0015-the-persons-files.md); [`projects.md`](contracts/projects.md) § 7 |
+| demos | Each project template is also placed among your projects as a demo you can open and run. What replacing one takes out is moved aside inside it, never deleted. | [ADR 0028](decisions/0028-one-root-demos-no-test-switches.md); [`projects.md`](contracts/projects.md) § 7 |
+| extra packages | A project lists once the packages its scripts need, and names no environment for them. femkit adds them on each machine, and never one its own recipe holds. | [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 3; [`models.md`](contracts/models.md) § 2, [`envs.md`](contracts/envs.md) § 3.6 |
+| what femkit reports as wrong | Only facts about your files: something missing, a name that points at nothing, a wrong form, or no value. femkit never judges the science. | [ADR 0033](decisions/0033-a-finding-is-a-fact.md), [ADR 0034](decisions/0034-the-translation-is-a-map.md); [`projects.md`](contracts/projects.md) § 6, [`models.md`](contracts/models.md) § 13 |
+
+### Describing a calculation
+
+| topic | choice | stated in |
+|---|---|---|
+| shared values | A definition is a number with its unit, or is computed by a Python function of yours. No physical quantity is written as text. | [ADR 0021](decisions/0021-definitions.md), [ADR 0027](decisions/0027-the-translation.md) decision 3; [`models.md`](contracts/models.md) § 3 |
+| a value that varies in space | It is a formula in femkit's small grammar, or data over the coordinates. femkit checks a formula's dimension, and the engine evaluates it. This is not built yet (plan § 4, T, slice 4). | [ADR 0027](decisions/0027-the-translation.md) decision 3; [`models.md`](contracts/models.md) § 3.7, [`core.md`](contracts/core.md) § 11.1 |
+| coordinates | A physics and a mesh recipe state the unit of each coordinate. Only the numbers inside your geometry script are bare. | [`models.md`](contracts/models.md) § 3 |
+| geometry | Your Gmsh script makes it, and femkit checks what it promised before and after it runs. One geometry serves every engine. | [ADR 0013](decisions/0013-geometry-scripts.md); [`geometry.md`](contracts/geometry.md) §§ 2–4 |
+| a CAD file | A script of yours imports it, and is checked in the same way. | [ADR 0013](decisions/0013-geometry-scripts.md); [`geometry.md`](contracts/geometry.md) § 6 |
+| the geometry file | It is `geometry.xao`, which holds the shapes with their groups. Your script writes it where femkit says. | [ADR 0016](decisions/0016-every-step-runs-from-a-run-folder.md) decision 13; [`geometry.md`](contracts/geometry.md) §§ 2, 7 |
+| the mesh | Your recipe says what mesh you want and names no mesher. Each engine makes its own mesh from it, and every group the solve names must be in that mesh. | [ADR 0027](decisions/0027-the-translation.md) decisions 1, 4; [`mesh.md`](contracts/mesh.md) §§ 1–3, [`translation.md`](contracts/translation.md) § 14.6 |
+| curved shapes in NGSolve | Netgen makes the mesh from the geometry's shapes. The solve bends it to the same shapes, to the order you state. | [ADR 0017](decisions/0017-netgen-curves-ngsolve-geometry.md), [ADR 0035](decisions/0035-an-engine-script-is-a-library-and-tables.md) decisions 10 and 11; [`mesh.md`](contracts/mesh.md) § 3.4 |
+| materials | femkit has one material format and one list of properties. A project's own material comes before the shared one of the same name. | [ADR 0014](decisions/0014-materials.md), [ADR 0027](decisions/0027-the-translation.md) decision 25, [ADR 0034](decisions/0034-the-translation-is-a-map.md); [`materials.md`](contracts/materials.md) |
+| importing a material | An importer keeps the source and always writes a new material. | [ADR 0014](decisions/0014-materials.md); [`materials.md`](contracts/materials.md) § 7 |
+| incomplete material data | Data without its source, convention or range is reported while you write, and refused by `study prep`. | [`materials.md`](contracts/materials.md) § 3 |
+| forms of material data | A property is a value, a table, or a dispersion model from a fixed list, which starts with `sellmeier` and `drude_lorentz`. | [`materials.md`](contracts/materials.md) §§ 2–3; [`science/material-data.md`](science/material-data.md) |
+| equations | The equations femkit can describe are a fixed list, each with its science document and its test problems. | [ADR 0008](decisions/0008-one-model-declared-abilities.md); [`models.md`](contracts/models.md) §§ 4, 6 |
+| several physics | One engine solves them in turn, as a study's steps, or together, joined by a coupling. Neither is built yet (plan § 4, after M9). | [`models.md`](contracts/models.md) §§ 4.5, 5.1 |
+| physics in different engines | They are different studies, and one takes the other's result. This is not built yet (plan § 4, after M9). | [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`models.md`](contracts/models.md) § 4.5 |
+| sweeps | Every axis is combined with every other. Values that must change together, with no formula between them, form a named group. | [ADR 0019](decisions/0019-section-order-block-states-axes-together.md); [`models.md`](contracts/models.md) § 5.1 |
+| a case | It holds the component, the physics, the material data, the mesh recipe, the numerics and one point of the sweep. Of an engine, it holds only the options you wrote under that engine's name. It holds no observable. | [ADR 0008](decisions/0008-one-model-declared-abilities.md); [`models.md`](contracts/models.md) § 5.3 |
+| observables | An observables part names the studies it reads. Your function in `observe.py` computes each value after the solve, and adding one never solves again. | [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`models.md`](contracts/models.md) §§ 5.2, 10.1 |
+| stored results | Every declared output, such as an observable's value, is kept in a netCDF file with its units and its origin, written and read in one way. | [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) decision 6; [`models.md`](contracts/models.md) § 3.3 |
+
+### Translating it for an engine
+
+| topic | choice | stated in |
+|---|---|---|
+| choosing the engine | No file of yours chooses one. You choose with `study prep --engine`, and can switch at any time. Each engine's solves are kept apart. | [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`models.md`](contracts/models.md) § 5.1 |
+| an engine's own options | They stand in a table named after the engine, such as `[elmer.solver]`. femkit hands them to that engine alone, as you wrote them. | [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`models.md`](contracts/models.md) §§ 5.1, 6.4 |
+| the translation | Each engine has a map, in data, that says how it takes each key you write. The code that writes the input decides nothing. | [ADR 0034](decisions/0034-the-translation-is-a-map.md); [`translation.md`](contracts/translation.md) |
+| what an engine cannot take | It is always shown. You solve it with another engine, or add code of your own at a declared place, which is not built yet (plan § 4, M8). | [ADR 0008](decisions/0008-one-model-declared-abilities.md), [ADR 0034](decisions/0034-the-translation-is-a-map.md); [`models.md`](contracts/models.md) §§ 7–8 |
+| a solver's input | Values are converted to the engine's units first. Each line of the input shows where its value came from, and femkit checks the input against its own list. | [ADR 0027](decisions/0027-the-translation.md) decision 4; [`translation.md`](contracts/translation.md) § 7 |
+| an engine driven by a program | NGSolve takes a program as its input. femkit writes the case as tables, and one shared program reads them and runs the steps. | [ADR 0035](decisions/0035-an-engine-script-is-a-library-and-tables.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 5; [`translation.md`](contracts/translation.md) § 12 |
+| words for translating | A "translator" turns one standard form of a solve's results into another, and nothing else. The code that writes an engine's input is its parser's `write`. | [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) decision 10, [ADR 0034](decisions/0034-the-translation-is-a-map.md) |
+| proof | A row of a map counts as proven when its easy problems with exact answers pass in that environment. This is not built yet (plan § 4, T, slice 5). | [ADR 0008](decisions/0008-one-model-declared-abilities.md), [ADR 0027](decisions/0027-the-translation.md) decisions 17–18; [`models.md`](contracts/models.md) § 6.3 |
+| comparing engines | You solve one study in two engines and compare the two. | [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`models.md`](contracts/models.md) §§ 10.1, 10.2 |
+| validation | A study can ask for reports on what the tools made. A report says what was asked, what was measured and what it cannot tell, and never stops anything. It is not built yet (plan § 4, H). | [ADR 0038](decisions/0038-validation-is-information-you-ask-for.md); [`validation.md`](contracts/validation.md) |
+
+### Running it
+
+| topic | choice | stated in |
+|---|---|---|
+| two layers | What is computed is kept apart from how and where it runs (*Two layers*, above). | [ADR 0027](decisions/0027-the-translation.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 1; [`framework.md`](contracts/framework.md) § 7 |
+| the chain | One graph leads from your description to the runs. Each study has its own stages, and femkit does no stage's work itself. | [ADR 0018](decisions/0018-one-graph-from-description-to-execution.md), [ADR 0020](decisions/0020-each-engine-its-own-stages.md); [`workflow.md`](contracts/workflow.md) |
+| when a stage is made again | Only when something it depends on changes: its inputs, the stages before it, your files or the engine. Where it runs and femkit's own code do not count. | [ADR 0036](decisions/0036-a-card-is-made-from-what-it-depends-on.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 1 and 8; [`workflow.md`](contracts/workflow.md) § 4 |
+| getting ready to run | One command, `study prep`, prepares everything. It plans the whole study before it writes anything. | [ADR 0022](decisions/0022-one-prep-step.md), [ADR 0027](decisions/0027-the-translation.md) decision 5; [`workflow.md`](contracts/workflow.md) § 7 |
+| jobs | A study has one geometry job, and one job for each case and engine. You launch each one; none starts another. | [ADR 0032](decisions/0032-one-job-per-case.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 4 and 6; [`jobs.md`](contracts/jobs.md) §§ 1–2 |
+| how a job runs | Each stage runs in its own folder and keeps its own records. `bash job.sh` runs a job with or without femkit. | [ADR 0016](decisions/0016-every-step-runs-from-a-run-folder.md), [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 4, 6 and 7; [`jobs.md`](contracts/jobs.md) |
+| moving to another machine | A study's run folder is made for one machine, and is what you copy to it. | [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 6 and 7; [`jobs.md`](contracts/jobs.md) § 1, [`projects.md`](contracts/projects.md) § 2 |
+| where each tool runs | One table says which environment each tool runs in, and no stage is merged into another. An engine's environment may also hold the other tools, so that a whole case can run in it. | [ADR 0027](decisions/0027-the-translation.md) decisions 1, 15, [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 2–3; [`jobs.md`](contracts/jobs.md) § 1.3 |
+| what you ask of a machine | femkit runs what you asked for, and only warns where you ask for more than it measured. It refuses where something needed is left out, or where you name something the machine's record does not list, such as a queue. | [`framework.md`](contracts/framework.md) § 4 |
+| schedulers | SLURM comes first, described in a data file. Submitting to it is not built yet (plan § 4, M4). | [`jobs.md`](contracts/jobs.md) § 7 |
+
+### The engines and their environments
+
+| topic | choice | stated in |
+|---|---|---|
+| engines | Elmer and NGSolve, each built in its own environment from fixed versions of its source. femkit prefers an established release to a newer one, and never patches the source. | [ADR 0003](decisions/0003-ngsolve-stability-first-baseline.md), [ADR 0004](decisions/0004-elmer-stability-first-baseline.md); [`envs.md`](contracts/envs.md) § 3.2 |
+| GPU builds | An engine's GPU environment stands beside its plain one, from the same file, and is installed only when you ask. | [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decisions 2 and 6; [`envs.md`](contracts/envs.md) § 3.5, [`jobs.md`](contracts/jobs.md) § 1.3 |
+| compilers and MPI | Each environment that builds an engine has its own, tested before any source is downloaded. Each version is written in one place. | [ADR 0037](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 2; [`envs.md`](contracts/envs.md) § 3.3 |
+| entering an environment | Every program starts from a clean shell state. It enters by the package manager's `run`, or by the activation you set. | [`envs.md`](contracts/envs.md) §§ 5.4, 5.5 |
+| the build tool | femkit does not choose CMake's generator. Each project's own default is used. | [ADR 0007](decisions/0007-cmake-default-generator.md); [`envs.md`](contracts/envs.md) § 3.4 |
+| the package manager | The conda family. Conda installs, and femkit's recipe decides what. | [`envs.md`](contracts/envs.md) §§ 3.8, 5.3 |
+| an installed environment | It is read with the package manager that built it. | [`envs.md`](contracts/envs.md) § 6.1 |
+| development tools | They are installed only with `--with-dev-tools`, except what runs the basic tests, which femkit's own environment always has. | [`envs.md`](contracts/envs.md) § 3.7; [`testing.md`](contracts/testing.md) § 4.1 |
+
+### The page and the command line
+
+| topic | choice | stated in |
+|---|---|---|
+| two ways to use femkit | The command line and the web page run the same operations, but for a few that belong to one of them. The page is built on your machine and never kept in git. | [ADR 0009](decisions/0009-web-front-end.md); [`api.md`](contracts/api.md), [`web.md`](contracts/web.md) |
+| what the page shows | It shows a project's structure, each part's text with help for every key, what is wrong, and the templates to copy. All of it is worked out from your files each time. | [ADR 0010](decisions/0010-describe-the-system.md) decision 4, [ADR 0015](decisions/0015-the-persons-files.md); [`web.md`](contracts/web.md) § 2 |
+| the order of the sections | Definitions, Component, Physics, Mesh, Study, Results: from what the parts share to what they compute. | [ADR 0019](decisions/0019-section-order-block-states-axes-together.md); [`projects.md`](contracts/projects.md) § 4, [`web.md`](contracts/web.md) § 7.6 |
+| a card's state | Every card shows one plain word, from a fixed list. | [ADR 0019](decisions/0019-section-order-block-states-axes-together.md); [`web.md`](contracts/web.md) § 7.6 |
+| the diagrams | React Flow draws the cards and wires, and ELK suggests where they start. | [ADR 0023](decisions/0023-react-flow-draws-elk-places.md); [`web.md`](contracts/web.md) §§ 2.2, 2.4, 10.1 |
+| where cards stand | You move cards freely. Their places mean nothing and are not stored. | [ADR 0023](decisions/0023-react-flow-draws-elk-places.md); [`projects.md`](contracts/projects.md) § 2, [`web.md`](contracts/web.md) § 2.2 |
+| the text editor | CodeMirror 6 shows and edits a part's file. It marks each problem at its key, shows help, suggests values, and saves exactly what you typed. | [ADR 0024](decisions/0024-codemirror-text-editor.md); [`web.md`](contracts/web.md) § 9.2 |
+| looking at fields | ParaView draws fields, and the engine writes them. femkit checks that the files are there. | [ADR 0002](decisions/0002-paraview-visualization-boundary.md), [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) |
+| the theme | You may set your own in `theme.toml`, over femkit's. A colour-blind theme is among the templates to copy. | [ADR 0029](decisions/0029-the-persons-theme.md); [`web.md`](contracts/web.md) § 10.3 |
+| serving the page | On a cluster's login node the page is served through a Unix socket. Its access token travels in the part of the address the browser never sends, and never in a cookie. | [`web.md`](contracts/web.md) §§ 4–5 |
+| refusals | Each has a kind, a code and the thing it is about. The kind says what sort of problem it is, such as a statement that is missing or a name that does not exist. | [`core.md`](contracts/core.md) § 9 |
+| reports | An operation returns its rows, problems and next steps as data. The command line prints them, and the page draws them. | [`web.md`](contracts/web.md) § 7.7 |
+
+### How femkit itself is built
+
+| topic | choice | stated in |
+|---|---|---|
+| name | `femkit`, everywhere. | [ADR 0001](decisions/0001-project-name-femkit.md) |
+| descriptions in data | Engines, environments, package managers and schedulers are data files of a fixed form. Adding an engine adds data and one small piece of code. | [`definitions.md`](contracts/definitions.md) § 1 |
+| changing a shipped description | You don't replace one with a copy. A machine that needs another value sets a declared option in `config.toml`. The page's theme is the one exception. | [ADR 0029](decisions/0029-the-persons-theme.md); [`definitions.md`](contracts/definitions.md) § 1, [`config.md`](contracts/config.md) § 3.3 |
+| states | A state is worked out from files that last, by one table for each kind of thing. | [`framework.md`](contracts/framework.md) § 3 |
+| layers of the code | Each layer of the code uses only those below it. Design and review hold this rule, and no test reads the code. | [`framework.md`](contracts/framework.md) § 1, [`testing.md`](contracts/testing.md) § 3 |
+| femkit's own files | They lie in one folder, `FEMKIT_HOME` or else `~/.local/share/femkit`. The few files elsewhere are listed in one place. | [ADR 0028](decisions/0028-one-root-demos-no-test-switches.md); [`config.md`](contracts/config.md) § 2 |
+| tests | A test runs the same femkit you run, with a home folder of its own. Nothing in femkit exists only for a test. | [ADR 0028](decisions/0028-one-root-demos-no-test-switches.md); [`testing.md`](contracts/testing.md) § 2.1 |
+| names | One glossary, *Names* above. | this document |
