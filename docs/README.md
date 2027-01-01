@@ -377,12 +377,13 @@ Moving or merging a document is a review, not a file move:
   femkit's opener; runs, their records and states, and a stage's and a
   job's states read from them; the monitor; and how femkit uses a
   scheduler.
-- [`contracts/validation.md`](contracts/validation.md) — validation on one
-  page: a study's validation card, on or off by its key `enabled`, or not
-  added; each validation declared as data with its tools, its stage beside
-  the stage it looks at, which nothing takes from; its notices,
-  information alone, saying what was measured, what was asked and what it
-  cannot tell. Decided by ADR 0038; not built yet (plan § 4, H).
+- [`contracts/validation.md`](contracts/validation.md) — validation,
+  information you ask for: a study's validation card, on or off by its key
+  `enabled`, or not added; each validation declared as data with its
+  tools, its stage beside the stage it looks at, which nothing takes from;
+  its notices, information alone, saying what was measured, what was asked
+  and what it cannot tell. Decided by ADR 0038; not built yet (plan § 4,
+  H).
 - [`contracts/testing.md`](contracts/testing.md) — test tiers, isolation, what
   earns a test, and the runner: the one way the suite runs, and every run's
   log kept.

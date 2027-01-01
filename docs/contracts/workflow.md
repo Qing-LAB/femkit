@@ -49,8 +49,8 @@ Other documents decide these:
   [`api.md`](api.md) §§ 3, 4;
 - how the page draws the graph and a stage: [`web.md`](web.md) §§ 2.1,
   2.2, 2.4, 7.6;
-- the validation card, its validations, where their stages sit and their
-  notices: [`validation.md`](validation.md).
+- the validation card, its validations, that nothing takes from their
+  stages, and their notices: [`validation.md`](validation.md).
 
 ## The short version
 

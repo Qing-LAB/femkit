@@ -3586,9 +3586,6 @@ component, where the kind stands and what the group is.
 | a study an observables part reads that states no `[observe]` | error · `resource-unstated`, found by `project check` | the study, naming the part | `[observe.resources]`, stated (§ 5.1) |
 | a name in a study's `[validation] validations` that names no validation | warning · `no-such-validation`, not built yet (plan § 4, H) | the name, at its key | one of the validations femkit declares, which the finding lists ([`validation.md`](validation.md) § 1) |
 
-A `no-such-validation` warning makes no stage and holds nothing back, and
-it is said whether the card is on or off.
-
 ### 13.3 Observables parts, translators and scripts
 
 | refused | kind · code | names | what resolves it |
