@@ -54,19 +54,23 @@ reasons for the page's form.
 
 | route | does |
 |---|---|
-| `GET /api/operations` | Every operation the page offers ([`api.md`](api.md) § 2, `surfaces`). It gives each operation's name, its routes, description, `effect`, group and command words (`core/commandline.py`). It gives its `fills` (`Fill.of`, the one builder), and its request and result JSON schemas. It gives `choices`: for each request field whose values are declared data, the names declared now (`schema.choices`) |
-| `GET /api/page` | The page declaration (§ 8.1), loaded against the operations the server serves. Its `ETag` is the digest of the declaration and the page's schemas, as this server's own code gives them. Its `Femkit-Restart` is the line that restarts this server (§ 9.1) |
-| `POST /api/<name>` | A read-only operation: request JSON in, result JSON out. Its answer carries an `ETag`, the tag of what the read rested on ([`api.md`](api.md) § 2.4). To ask whether an answer it holds still stands, the page sends the same request with that tag in `If-None-Match`. The server then looks at the times and sizes the tag stands for, and at the clock, and opens no file. Where they all stand, it answers `304 Not Modified`, with no body. Otherwise it reads anew, and answers the new result with its new tag. A tag it does not hold for this operation and this request is answered by a full read too (below) |
-| `POST /api/<name>/plan` | A changing operation: request JSON in, plan JSON out |
-| `POST /api/<name>/apply` | It takes `{"request": …, "digest": …}`. It plans again, and refuses with `PlanStale` unless the new plan's digest equals the one the person saw. The digest stays the same while nothing the plan rests on changed, since a plan holds no moment ([`api.md`](api.md) § 3). Then it applies. A refusal before the run starts is answered as any other. Otherwise the answer is JSON lines. As each run starts, a line `{"operation": "<subject>/<time>", "steps": […]}` gives its operation directory, which is the address `GET /api/events/…` and `GET /api/tail/…` take. The line also gives the steps that run runs, as its own plan states them, by the IDs its event log names, each with the heading it stands under ([`api.md`](api.md) § 3). An operation over several subjects runs once per subject (core.md § 6). The last line is the outcome, or the defect. The apply runs to its end whether or not the page still reads. Two shapes of file exist, each the operation's own ([`api.md`](api.md) § 2.3). For an operation whose request declares an `upload`, the apply's body is the file itself, streamed, with its request and digest in the query. The apply is handed the stream beside its request. That is `project upload`. For an operation whose outcome is a file, the outcome's last line carries a one-time download address beside the file's name and size. That is `project archive`. An upload's apply is read whole in the request's own thread, before its answer begins, and is answered with the same lines |
-| `GET /api/download/<one-time token>` | The file a `FileOutcome` is. It is made as it is sent, by its operation's `stream(outcome)` ([`api.md`](api.md) § 2.3): a zip, made by `persist.zip_stream` as it reads the files. It is written nowhere on the server. It is sent under its name, with its exact length as `Content-Length`. The token is made for that outcome alone, and is good once and for a short while. So the session's token never stands in an address a browser may keep or log. A cut connection ends the response short of its length, and so does a file that is shorter when it is read than when it was measured. So the download reads as failed, and a short zip is never taken for whole. A file that is longer is sent cut at its measured size, and the operation's log names it. This is the one `/api` route besides the health route that takes no session token. Its own token is its credential, since a browser's download sends no header (§ 5) |
-| `GET /api/events/<subject>/<time>` | The event log of the operation in `<state>/operations/<subject>/<time>/`. The address's first part is its subject's name, or the operation's name where it has no subject or several (core.md § 6). The route streams the log's fold (`LogState`, [`core.md`](core.md) § 6) each time it changes. The stream ends when the operation ends or is found interrupted. This is how a long apply's progress reaches the page. The address must keep its grammar (core.md §§ 5–6) and lie inside `<state>/operations/` |
-| `GET /api/health?nonce=<n>` | That the server is up, and an HMAC of the client's nonce keyed with the server's token. The HMAC proves the answer comes from this server, without the client sending the token. It is the one `/api` route that needs no token (§ 5) |
-| `GET /auth/start/<provider>`, `GET /auth/callback/<provider>`, `POST /auth/sign-out` | Sign-in, with sign-in configured (§ 5) |
-| `GET /api/tail/<subject>/<time>/<step>` | The last lines of that step's log, for the running step's live line. The step is one the operation's event log names, and its log lies inside the operation directory. The address is checked as the event stream's is (core.md § 6) |
-| `GET /api/docs` | Every document the viewer shows: the repository's own Markdown files (below) |
-| `GET /api/docs/<path>` | One of them, with its text and its headings, each heading with its link anchor. Or an image a document shows, as data. Any other path is 404 |
-| `GET /`, `GET /docs` and `/static/…` | The built front end. `/docs` opens it as the document viewer |
+| `GET /api/operations` | It lists every operation the page offers, with what the page needs to call it. |
+| `GET /api/page` | It gives the page declaration, with its digest and the line that restarts this server. |
+| `POST /api/<name>` | It runs a read-only operation, and answers its result with the tag of what the read rested on. |
+| `POST /api/<name>/plan` | It plans a changing operation: request JSON in, plan JSON out. |
+| `POST /api/<name>/apply` | It plans a changing operation again, and applies it where nothing its plan rests on changed. |
+| `GET /api/download/<one-time token>` | It sends the file an outcome is, made as it is sent. |
+| `GET /api/events/<subject>/<time>` | It streams an operation's event log, folded, each time it changes. |
+| `GET /api/tail/<subject>/<time>/<step>` | It gives the last lines of one step's log. |
+| `GET /api/health?nonce=<n>` | It says that the server is up, with a proof that it is this server. |
+| `GET /auth/start/<provider>`, `GET /auth/callback/<provider>`, `POST /auth/sign-out` | They sign a person in and out, where sign-in is configured (§ 5). |
+| `GET /api/docs` | It lists every document the viewer shows. |
+| `GET /api/docs/<path>` | It gives one document, or an image under `docs/` (§ 2.3). |
+| `GET /`, `GET /docs` and `/static/…` | They serve the built front end, `/docs` opening it as the document viewer. |
+
+The sign-in routes are not built yet (plan § 4, M7's remainder).
+
+#### The statuses
 
 HTTP status follows [`api.md`](api.md) § 4.3, and a read's check adds one:
 
@@ -75,69 +79,212 @@ HTTP status follows [`api.md`](api.md) § 4.3, and a read's check adds one:
 - 409 for a refusal;
 - 500 for a defect, with the log path.
 
-**A read's tag.** A read-only route's answer carries one, a result's and a
-refusal's alike. Two carry none: a defect, and an answer whose read started
-a process, since nothing here sees what that process reads
+#### The operations — `GET /api/operations`
+
+`GET /api/operations` lists every operation the page offers
+([`api.md`](api.md) § 2, `surfaces`). For each, it gives:
+
+- its name, its routes, its description, its `effect`, its group and its
+  command words (`core/commandline.py`);
+- its `fills`, built by `Fill.of`, the one builder (§ 7.2);
+- its request and result JSON schemas;
+- its `choices`: for each request field whose values are declared data,
+  the names declared now (`schema.choices`).
+
+#### The declaration — `GET /api/page`
+
+`GET /api/page` gives the page declaration (§ 8.1), loaded against the
+operations the server serves.
+
+- Its `ETag` is the digest of the declaration and the page's schemas, as
+  this server's own code gives them.
+- Its `Femkit-Restart` is the line that restarts this server (§ 9.1).
+
+#### A read — `POST /api/<name>`
+
+A read-only operation takes request JSON and answers result JSON. Its
+answer carries an `ETag`, the tag of what the read rested on
 ([`api.md`](api.md) § 2.4).
 
-- The tag is weak, `W/"<digest>"`: it promises the same files, not the
-  same bytes. Its digest is `persist.canonical_sha256` of the operation,
-  its request and what the read rested on. So two reads of an unchanged
-  world give one tag.
-- It travels in the headers alone, never in the body. The answer's `ETag`
-  gives it, and the request's `If-None-Match` sends it back.
-- The server keeps what each tag stands for in its memory, shared by its
-  threads: each file and folder with its time and size, and each moment.
-  It keeps no answer and nothing read, and it is never read in place of a
-  file: it only says whether to read again. The store is bounded, and the
-  oldest tag goes first. A tag no longer held, or one from before a
-  restart, costs one full read, never a wrong answer.
-- HTTP defines `304` for a GET or a HEAD. femkit's reads are POST only
-  because their request is a JSON body, and they change nothing. HTTP's
-  answer for any other method, `412 Precondition Failed`, would show as a
-  failure in the browser's console at every check. So a check is answered
-  `304`.
+To ask whether an answer it holds still stands, the page sends the same
+request with that tag in `If-None-Match`.
+
+- The server looks again at the times, sizes and inodes the tag stands
+  for, and at the clock, and opens no file ([`api.md`](api.md) § 2.4).
+- Where all of it stands, it answers `304 Not Modified`, with no body.
+- Otherwise it reads anew, and answers the new result with its new tag.
+- A tag it does not hold for this operation and this request is answered
+  by a full read too.
+
+#### A read's tag
+
+A read-only route's answer carries a tag, a result's and a refusal's
+alike. Two answers carry none: a defect, and the answer of a read that
+rests on what no event shows, such as a read that started a process
+([`api.md`](api.md) § 2.4).
+
+- **It is weak**, `W/"<digest>"`: it promises the same files, not the same
+  bytes. Its digest is `persist.canonical_sha256` of the operation, its
+  request and what the read rested on. So two reads of an unchanged world
+  give one tag.
+- **It travels in the headers alone**, never in the body. The answer's
+  `ETag` gives it, and the request's `If-None-Match` sends it back.
+- **The server keeps what each tag stands for** in its memory, shared by
+  its threads: each file and folder with its time, its size and its inode,
+  as the read noted them, and each moment.
+  - It keeps no answer and nothing read.
+  - It is never read in place of a file: it only says whether to read
+    again.
+  - The store is bounded, and the oldest tag goes first.
+  - A tag no longer held, or one from before a restart, costs one full
+    read, never a wrong answer.
+- **A check is answered `304`.** HTTP defines `304` for a GET or a HEAD.
+  femkit's reads are POST only because their request is a JSON body, and
+  they change nothing. HTTP's answer for any other method,
+  `412 Precondition Failed`, would show as a failure in the browser's
+  console at every check.
+
+#### The apply — `POST /api/<name>/apply`
+
+The apply takes `{"request": …, "digest": …}`.
+
+- It plans again, and refuses with `PlanStale` unless the new plan's
+  digest equals the one the person saw. The digest stays the same while
+  nothing the plan rests on changed, since a plan holds no moment
+  ([`api.md`](api.md) § 3).
+- Then it applies. The apply runs to its end whether or not the page
+  still reads.
+- An apply that ends before any run starts is answered once: a refusal as
+  any refusal, a defect as any defect, and an outcome as one JSON answer.
+- Otherwise the answer is JSON lines:
+  - As each run starts, a line
+    `{"operation": "<subject>/<time>", "steps": […]}` gives its operation
+    directory, the address `GET /api/events/…` and `GET /api/tail/…` take.
+    It also gives the steps that run runs, as its own plan states them, by
+    the IDs its event log names, each with the heading it stands under
+    ([`api.md`](api.md) § 3).
+  - An operation whose apply runs each subject apart runs once per
+    subject, so a line stands for each ([`core.md`](core.md) § 6).
+  - The last line says how the apply ended: its outcome, a refusal or a
+    defect.
+
+Two shapes of file are each the operation's own ([`api.md`](api.md)
+§ 2.3):
+
+- **An upload.** For an operation whose request declares an `upload`, the
+  apply's body is the file itself, streamed, with its request and digest
+  in the query. The apply is handed the stream beside its request. The
+  body is read whole in the request's own thread, before the answer
+  begins, and the answer is as above. `project upload` is one.
+- **A file out.** For an operation whose outcome is a file, the outcome
+  carries a one-time download address beside the file's name and size.
+  `project archive` is one.
+
+#### The download — `GET /api/download/<one-time token>`
+
+The download sends the file a `FileOutcome` is. The file is made as it is
+sent, by its operation's `stream(outcome)`, and written nowhere on the
+server ([`api.md`](api.md) § 2.3).
+
+- It is sent under its name, with its exact length as `Content-Length`.
+- **A short response reads as failed.** A cut connection ends it short of
+  its length. So does a file that is shorter when it is read than when it
+  was measured. So a short zip is never taken for whole.
+- A file that is longer when it is read is sent cut at its measured size,
+  and the operation's log names it ([`api.md`](api.md) § 2.3).
+- **Its token is its credential.** The token is made for that outcome
+  alone, and is good once and for a short while. So the session's token
+  never stands in an address a browser may keep or log.
+- A browser's download sends no header, so this route takes no session
+  token (§ 5). Beside the health route, it is the one `/api` route that
+  takes none.
+
+#### The event stream — `GET /api/events/<subject>/<time>`
+
+The event stream carries the event log of the operation in
+`<state>/operations/<subject>/<time>/`: the log's fold, `LogState`, each
+time it changes ([`core.md`](core.md) § 6). This is how a long apply's
+progress reaches the page.
+
+- The stream ends when the operation ends or is found interrupted.
+- The address's first part is its subject's name, or the operation's
+  name where it has no subject or several, as its operation directory is
+  named ([`core.md`](core.md) § 6).
+- The address must keep its grammar ([`core.md`](core.md) §§ 5–6), and lie
+  inside `<state>/operations/`.
+
+#### The tail — `GET /api/tail/<subject>/<time>/<step>`
+
+The tail gives the last lines of that step's log, for the running step's
+live line. The step is one the operation's event log names, and its log
+lies inside the operation directory. The address is checked as the event
+stream's is.
+
+#### The health route — `GET /api/health?nonce=<n>`
+
+The health route answers that the server is up, with an HMAC of the
+client's nonce, keyed with the server's token. The HMAC proves the answer
+comes from this server, without the client sending the token. It is the
+one `/api` route that needs no token at all (§ 5).
+
+#### The documents — `GET /api/docs` and `GET /api/docs/<path>`
+
+- `GET /api/docs` lists every document the viewer shows: the repository's
+  own Markdown files (§ 2.3).
+- `GET /api/docs/<path>` gives one of them, with its text and its
+  headings, each heading with its link anchor. Or it gives an image a
+  document shows, as data. Any other path is 404.
+
+#### A request body
 
 A request body is the request model and nothing else. No field takes
 executable text, a shell fragment, an environment variable, or a path
-outside the folders the operation names. The one exception is
-`project save`'s text: a file of the person's, written exactly as typed and
-never run by the save. A geometry script is among such files, and it runs
-only as below. A component's geometry script is the person's own file in
-the project, written in their own editor. It runs only as the first step of
-a pipeline, in a run folder, with its contract checked before and after
-([`geometry.md`](geometry.md) §§ 3–4;
+outside the folders the operation names.
+
+The one exception is `project save`'s text: a file of the person's,
+written exactly as typed and never run by the save. A component's geometry
+script is such a file. It runs only in its geometry stage's run, its
+contract checked before and after ([`geometry.md`](geometry.md) §§ 2–4;
 [ADR 0013](../decisions/0013-geometry-scripts.md)).
 
 ## 2. The front end
 
-- **Built from the registry and the schemas, never from a list of its own.**
-  Forms are rendered from the JSON schemas. Every diagram is drawn from the
-  `Graph` document its operation returns: `project graph` or `study flow`
-  (§ 2.4). The port types and the statuses come from that document. Adding a
-  field, an operation or a node kind changes no front-end code.
-- **Writes only through plan and apply, and a file the person wrote only as
-  they typed it.** The person writes a project's files as text, in their own
-  editor or in the page's text editor. The editor's save, `project save`, is
-  an operation like any other, and its plan is the change's impact
-  ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md);
-  [`workflow.md`](workflow.md) § 10). Everything else the page does, such as
-  prepping a study, is an operation too. It is shown as its plan first and
-  applied with its plan's digest (§ 9.1). Where a node is drawn is no
-  project data at all (§ 2.2). The page holds no state the files do not. An
-  upload is a write the person asks for. It puts one file into a folder of
-  the project that the person picks. Its plan is shown first, and a file
-  already there is replaced only on the person's confirmation (§ 5;
-  [`projects.md`](projects.md) § 7).
-- **Code is a file.** A customization is a file of the person's under
-  `custom/`. Each preparation's manifest records it by its hash
-  ([`models.md`](models.md) § 8.2). The page shows it, and never runs code
-  typed into a form. A geometry script is a file of its component. The page
-  shows its text as it shows any part's, and never runs it
-  ([ADR 0013](../decisions/0013-geometry-scripts.md)). There is one
-  exception, named here: the project's `definitions.py`, which runs where
-  the command line runs it, as [`models.md`](models.md) § 3 says. A save
-  never runs it ([ADR 0022](../decisions/0022-one-prep-step.md)).
+- **Built from the registry and the schemas, never from a list of its
+  own.**
+  - Forms are rendered from the JSON schemas.
+  - Every diagram is drawn from the `Graph` document its operation
+    returns, `project graph` or `study flow` (§ 2.4). The port types and
+    the statuses come from that document.
+  - So adding a field, an operation or a node kind changes no front-end
+    code.
+- **Writes only through plan and apply, and a file the person wrote only
+  as they typed it.**
+  - The person writes a project's files as text, in their own editor or in
+    the page's text editor. The editor's save, `project save`, is an
+    operation like any other. Its plan is the change's impact
+    ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)
+    decision 6; [`workflow.md`](workflow.md) § 10).
+  - Everything else the page does, such as prepping a study, is an
+    operation too. It is shown as its plan first, and applied with its
+    plan's digest (§ 9.1).
+  - Where a node is drawn is no project data at all (§ 2.2). The page
+    holds no state the files do not.
+  - An upload is a write the person asks for. It puts one file into a
+    folder of the project that the person picks. Its plan is shown first,
+    and a file already there is replaced only on the person's confirmation
+    (§ 5; [`projects.md`](projects.md) § 7).
+- **Code is a file.** The page never runs code typed into a form. The
+  person's code lies in three kinds of file:
+  - A geometry script is a file of its component. The page shows its text
+    as it shows any part's, and never runs it
+    ([ADR 0013](../decisions/0013-geometry-scripts.md)).
+  - A customization is a file of the person's under `custom/`. Each of its
+    files' SHA-256 is recorded in its solve's record, and the page shows
+    that hash ([`models.md`](models.md) § 8.2). Customizations are not
+    built yet (plan § 4, M8).
+  - The project's `definitions.py` runs where the command line runs it
+    ([`models.md`](models.md) § 3). A save never runs it
+    ([ADR 0022](../decisions/0022-one-prep-step.md) decision 6).
 - **Fields are viewed in ParaView**
   ([ADR 0002](../decisions/0002-paraview-visualization-boundary.md)). The
   page shows numbers, tables, and where the field files are.
@@ -146,401 +293,561 @@ a pipeline, in a run folder, with its contract checked before and after
 
 | view | shows | acts through |
 |---|---|---|
-| operation | any operation as a form, its plan and its outcome | the routes of § 1 |
-| project graph | The flowchart: the project's parts and their references, engine-neutral, drawn without a machine. It shows the overview, and the detail inside a part ([`models.md`](models.md) § 11.2). It shows the findings on each node. It never shows an engine, a stage or a map's row ([`workflow.md`](workflow.md) § 1) | `project graph`, `project check` |
-| node | The selected part's text, as its file holds it, a component's geometry script included. The text stands in a plain text editor, beside the help of every key it may hold, and its findings ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)) | `project save`, with the file's digest when opened |
-| review | `study prep`'s preview: every value, case, stage and job's fit. For a solve stage, it also shows its input line by line, each line's origin above it ([`models.md`](models.md) § 9.6). Each line's outcome and the solve's command are not built yet (plan § 4, T, slice 5), nor each customization with its hash (plan § 4, M8) | apply with the digest |
-| progress | an operation's steps as they run, and the running step's log's last lines | `GET /api/events/…`, `GET /api/tail/…` |
-| workflow | Runs: one job of a study's workflow for the engine chosen. The job is the one case choice, in the header. It is a case's stages, or the study's geometries, as that engine's route composes them, drawn without a machine. Over them lie the run facts of the machine chosen: each stage's state, its stage folder and its runs. It shows their typed wires, each axis value on the card it is fed to, the loop on its solve's card, and each solve's map line by line (§ 2.2). A stage of another job that it reads is drawn once, at the input it feeds. Two jobs are never in one drawing ([`workflow.md`](workflow.md) § 3; § 7.6) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
-| stage | The selected stage's kind and its contract: its inputs, its outputs and their types, its program and its check. Its run part shows the line that opens its stage folder (§ 7.6), its files with the lines that open them, its run's log and the monitor's readings. For a solve held back by a row its engine's map marks `unsupported`, it shows that row and the customizations that resolve it (plan § 4, T). Opening the stage opens the parts it is made from, as text. Its program, its check, its log and the monitor's readings are not built yet: a stage's node carries none of them (plan § 4, item 21) | `study flow`, `job status` |
-| results | The result tables, and where each field file is, for ParaView | the result operations |
-| documents | The repository's documents, in a tab of their own (§ 2.3) | `GET /api/docs…` |
+| operation | Any operation as a form, its plan and its outcome (§ 9.2). | the routes of § 1 |
+| project graph | The flowchart: the project's parts and their references, with the findings on each node (§§ 2.2, 2.4). | `project graph`, `project check` |
+| node | The selected part's text in the text editor, beside the help of every key it may hold and its findings (§ 2.2, *The inspector*). | `project save`, with the file's digest when opened |
+| review | `study prep`'s preview: every value, case, stage and job's fit ([`models.md`](models.md) § 9.6). | apply with the digest |
+| progress | An operation's steps as they run, and the last lines of the running step's log (§ 9.2). | `GET /api/events/…`, `GET /api/tail/…` |
+| workflow | Runs: one job of the study's workflow for the engine chosen, with the chosen machine's run facts laid over it (§§ 2.2, 2.4). | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
+| stage | The selected stage's kind, its contract and its run part (§ 7.6). | `study flow`, `job status` |
+| results | The result tables, and where each field file is, for ParaView. | the result operations |
+| documents | The repository's documents, in a tab of their own (§ 2.3). | `GET /api/docs…` |
+
+#### The review
+
+For a solve stage, the review also shows its input line by line, each
+line's origin above it. Each line's outcome and the solve's command are not
+built yet (plan § 4, T, slice 5), nor each customization with its hash
+(plan § 4, M8).
+
+#### The stage view
+
+The stage view shows:
+
+- the stage's inputs, its outputs and their types, its program and its
+  check;
+- in its run part, the line that opens its stage folder (§ 7.6), its files
+  with the lines that open them, its run's log and the monitor's readings;
+- for a solve held back by a line `unsupported`
+  ([`translation.md`](translation.md) § 5), that line, among its facts
+  (§ 7.6).
+
+Its program, its check, its log and the monitor's readings are not built
+yet: a stage's node carries none of them (plan § 4, item 21). The
+customization that covers a held-back line, offered as its next step, is
+not built yet (plan § 4, T).
+
+#### The results view
+
+The results view is not built yet (plan § 4, item 21). A result operation
+is run from its form under Operations.
 
 ### 2.2 Layout
 
 The page has three workspaces, **Project**, **Runs** and **Operations**,
-under one top bar. The documents open in a tab of their own (§ 2.3):
+under one top bar. The documents open in a tab of their own (§ 2.3). The
+diagram shows where each region stands, with the Project workspace in
+view. The Project workspace holds the canvas and the inspector, and the
+palette (below).
 
-```text
-┌─────────────────────────────────────────────────────────────────────────────────────┐
-│ femkit  Projects › square › Parts   [Project] [Runs] [Operations]   ◐  Documents ↗  │
-├─────────────────────────────────────────────────────────────────────────────────────┤
-│ Project   project ▾  study ▾   (the next step)                            (Refresh) │
-├───────────────────────────────────────────────────────────────┬─────────────────────┤
-│ canvas — the overview, or the detail inside a part  (toolbar) │ Details ·           │
-│ square — its note, its description, its cards per section     │ Master list ·       │
-│                                                               │ Findings · Cases ·  │
-│                                                               │ Progress            │
-│ definitions ─▶ component ─┬─▶ physics ─┐                      │ the selected part's │
-│   (script + contract,     └─▶ mesh ────┴─▶ study ─┐           │ text, or its script │
-│    materials assigned)               observables ◀┘           │ beside the help of  │
-│                                                               │ each key it may     │
-│  cards: their state, findings ● and, with a study, each group │ hold; its findings  │
-│  wired through its pairing; no frame round any card           │                     │
-└───────────────────────────────────────────────────────────────┴─────────────────────┘
+```mermaid
+flowchart TB
+    subgraph TOP["the top bar"]
+        direction LR
+        T1["femkit"] ~~~ T2["Projects › square › Parts"] ~~~ T3["[Project] [Runs] [Operations]"] ~~~ T4["◐"] ~~~ T5["Documents ↗"]
+    end
+    subgraph HEAD["the header row"]
+        direction LR
+        H1["Project"] ~~~ H2["project ▾"] ~~~ H3["study ▾"] ~~~ H4["(the next step)"] ~~~ H5["(Refresh)"]
+    end
+    subgraph BODY["under the header row"]
+        direction LR
+        subgraph CANVAS["canvas — the overview, or the detail inside a part"]
+            direction TB
+            TLB["(toolbar)"] ~~~ BN["square — its note, its description, its cards per section"]
+            subgraph FLOW["the cards, wired by their references"]
+                direction LR
+                D["definitions"] --> C["component<br/>(script + contract,<br/>materials assigned)"]
+                C --> PH["physics"] --> S["study"]
+                C --> MR["mesh"] --> S
+                S --> O["observables"]
+            end
+            BN ~~~ FLOW
+            FLOW ~~~ NT["cards: their state, findings ● and, with a study, each group wired through its pairing; no frame round any card"]
+        end
+        subgraph SIDE["the side column"]
+            direction TB
+            TABS["Details · Master list · Findings · Cases · Progress"] ~~~ INS["the selected part's text, or its script<br/>beside the help of each key it may<br/>hold; its findings"]
+        end
+        CANVAS ~~~ SIDE
+    end
+    TOP ~~~ HEAD ~~~ BODY
 ```
 
-- **The top bar** opens with a breadcrumb, `Projects > <project> >
-  <workspace>`. It is the person's design
-  ([ADR 0031](../decisions/0031-managing-projects.md)).
-  - Its project step is shown only in a project's workspaces.
-  - Its third step is the word the declaration gives for the workspace in
-    view, such as the mockup's `Parts` for the Project workspace. Where the
-    declaration gives none, it is that workspace's title.
-  - Its first step returns to the projects list from anywhere. That list is
-    the workspace the declaration names, with its project's choice cleared.
-  - Its second step leads to the project, in that same workspace.
-  - Its words are the declaration's (§ 8.1). Every step moves the page
-    through its one state (`kernel/state.ts`, § 9.1). The mark beside the
-    breadcrumb does what the first step does.
+#### The top bar
 
-  Under the top bar, each workspace's header row chooses the contexts its
-  document's request takes (§ 8.1): in Project, the project and, where one
-  is wanted, the study; in Runs, the project, the study, the engine that
-  solves it, the machine whose run facts it lays over the stages, and the
-  job. A study chosen wires each group through its pairing
-  ([`models.md`](models.md) § 11.2). The Project workspace's canvas is the
-  flowchart, your parts. It never shows an engine, a machine, a stage or a
-  map's row. The stages are what one engine's route makes of a case, drawn
-  in Runs for the engine chosen ([`framework.md`](framework.md) § 7;
+The top bar opens with a breadcrumb, `Projects > <project> > <workspace>`
+([ADR 0031](../decisions/0031-managing-projects.md) decision 1). Its words
+are the declaration's (§ 8.1). Every step moves the page through its one
+state (`kernel/state.ts`, § 9.1).
+
+- Its first step returns to the projects list from anywhere. That list is
+  the workspace the declaration names, with its project's choice cleared.
+  The mark beside the breadcrumb does what the first step does.
+- Its second step, the project, is shown only in a project's workspaces.
+  It leads to the project, in the workspace the first step leads to.
+- Its third step is the word the declaration gives for the workspace in
+  view, such as `Parts` for the Project workspace. Where the declaration
+  gives none, it is that workspace's title.
+
+#### The header row
+
+Under the top bar, each workspace has one header row, so the canvas fills
+the height under it. The row holds, in this order:
+
+- the workspace's title;
+- the choosers of the contexts its document's request takes (§ 8.1):
+  - in Project, the project and, where one is wanted, the study;
+  - in Runs, the project and the study, then the engine, the machine and
+    the job (*Runs*, below);
+- its next step, after the choosers it acts on;
+- at its end, Refresh (`controls.refresh`): its document and its panels
+  read again whole from the person's files, past the check of § 9.1.
+
+#### The palette
+
+The palette lists femkit's project templates and their parts (§ 8.3). Each
+is shown to copy into a file of the person's. Each entry's tooltip is its
+sentence, linked to the manual's chapter that explains it, in the document
+viewer. The palette is not built yet (plan § 4, item 21).
+
+#### The canvas
+
+The Project workspace's canvas is the flowchart: the person's parts.
+
+- It shows the overview: one node per part, in the chain's order, its
+  wires the references between parts ([`models.md`](models.md) § 11.2).
+- Each of the person's grouping folders is a tag on the cards of the parts
+  inside it, never a frame ([`projects.md`](projects.md) § 3; § 7.6).
+- Opened on a part, it shows the detail inside it, such as a component's
+  promised groups and the materials assigned to them
+  ([`models.md`](models.md) § 11.2).
+- A study chosen wires each group through its pairing
+  ([`models.md`](models.md) § 11.2).
+- **It shows nothing of an engine.** It never shows an engine, a machine,
+  a stage or a map's row, and no tag names an engine or a tool. A mesh
+  recipe's card shows the mesh its description asks for, and no mesher. A
+  study's card shows no engine. The stages are what one engine's route
+  makes of a case, drawn in Runs for the engine chosen
+  ([`framework.md`](framework.md) § 7;
   [ADR 0027](../decisions/0027-the-translation.md)).
-- **Project** is the palette, the canvas and the inspector:
-  - **The palette** lists femkit's project templates and their parts
-    (§ 8.3). Each is shown to copy into a file of the person's. Each entry's
-    tooltip is its sentence, linked to the manual's chapter that explains
-    it, in the document viewer. Not built yet (plan § 4, item 21).
-  - **The canvas** shows the overview. It has one node per part, in the
-    chain's order, and its wires are the references between parts. Each of
-    the person's grouping folders is a tag on the cards of the parts inside
-    it, never a frame ([`projects.md`](projects.md) § 3; § 7.6). Opened on a
-    part, the canvas shows its detail ([`models.md`](models.md) § 11.2):
-    - for a component, the groups its contract promises and the materials
-      assigned to them;
-    - for a physics, its groups and the conditions and sources on them;
-    - for a study, its pairing and its axes.
 
-    A component's named groups are its ports, each of its own type.
+#### The master list
 
-    **The project is the master list, not a node.** Its part is listed,
-    never drawn. The list stands in the side column, by section. Each entry
-    is in its category's shape and colour, with its kind's icon (§ 8.1), its
-    state's word and its findings. A definition and a material are listed under
-    Definitions. Clicking an entry selects its node and brings its card into
-    view. **Each definition is a small card of its own**, with its value and
-    its one output port, placed beside what uses it (the person, 2026-11-26:
-    the project "is the master list", and "each used constant/definition is
-    a small card that can be more flexibly used in the graph next to the
-    card that use them"). The declaration says which kind is listed and
-    which object is a card.
+**The project is the master list, never a card**
+([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md) decision 4).
+The node the graph names as its head (`heads`, § 7.6), the project's own
+part, is listed and never drawn. No wire is drawn to or from it, though it
+lists the components and studies.
 
-    **The canvas is a node editor.** Each node is a card. The page draws it
-    as its node says it, and adds nothing (§ 7.6). A card has a title bar
-    tinted by its group's colour, its kind's icon and its name. A part's
-    group is its section. A stage's group is the section it is made from.
-    Then the card's kind and its state's word stand on one line, with a tag
-    for each of the person's grouping folders that holds it. **No card
-    shows the engine or the job**: in Runs, both stand in the header alone
-    (below). The card widens to hold that line up to its widest
-    (`size.card-wide`), and wraps it only past that. Under it stand the
-    card's facts (§ 7.6): a study's cases, a stage's axis value, a solve's
-    loop, a geometry's "shared by 3 cases". Then come its ports.
-    - **A part's card** shows each of its ports, always, one connector for
-      each, but for a port nothing can ever reach (below). A port no wire
-      reaches keeps its connector. The card has a row for each of its own
-      ports, and a row for each object that has one, with that object's
-      facts, such as the material on a group or the condition on it. Each
-      row is named by its group and says what stands on it, never what it
-      connects to: the wire shows that (§ 7.6).
-    - **A stage's card** has no port rows, and one connector on each side at
-      most: one where every file it takes comes in, and one where every file
-      it gives goes out (the person, 2026-12-14, of a stage's card with a
-      dot for each file, several of them wired to the same card: "this is
-      confusing"; and "go ahead with one dot each side"). A side no wire
-      reaches has none: a geometry takes no file, and no stage of the job
-      reads what its observe gives. Each connector stands at the middle of
-      its edge. The card holds its words alone: its title, its kind and
-      state line, and its facts. A stage's port has no words (§ 7.6), and a
-      row with nothing in it would leave the card blank (the person,
-      2026-12-14, of Runs drawn so: "all cards are blank"). **One wire joins
-      two stages**, however many files flow from one to the other: the Elmer
-      mesh and the mesh report run from convert to solve as one wire. A
-      click on it says each file it carries (§ 9.2). A file no stage reads,
-      such as a geometry's BREP file, is listed in its stage's inspector,
-      with the line that opens it (§ 2.1).
+The list is the side column's **Master list** tab, made from the canvas's
+own graph.
 
-    A connector is a round dot for an output, and a triangle pointing into
-    its card for an input, one size for both. It sits on the edge that faces
-    the cards its wires come from or go to. That is the side most of their
-    other ends stand on, read again as cards move. Where none is on either
-    side, an input is on the left and an output on the right.
+- The project stands at its head. Under it stands every part by its
+  section, in the layout's order. Each definition and each material stands
+  under Definitions.
+- Each entry is in its category's shape and colour, with its kind's icon
+  (§ 8.1), its state's word and its findings counted.
+- A press on an entry selects its node, and brings its card, the first of
+  its copies, into view.
+- `Parts` is the breadcrumb's word for the Project workspace alone
+  (§ 8.1).
 
-    A row's label and its sentence start at the row's top. A sentence that
-    wraps runs down inside its own row. A port whose names are no node of
-    the graph has no connector, since nothing ever reaches it: its types are no
-    kind of node, and nothing a wire carries. Each name such a port holds is
-    a tag on the card's kind line. On the flowchart, no tag names an engine
-    or a tool. A mesh recipe's card shows the mesh its description asks for,
-    and no mesher. A study's card shows no engine. An object with no port is
-    read in the inspector. A finding on an object is counted on its port's
-    row. Where the object has no port, the finding is counted on the card's
-    badge.
+#### Cards
 
-    **The project's master list is no card.** The node the graph names as
-    its head (`heads`, § 7.6), the project's own part, is listed in the side
-    column and never drawn. No wire is drawn to or from it either, though
-    it lists the components and studies. **An object kind the declaration
-    names (`canvas.cards`, the definitions) is a card of its own.** It is
-    smaller (`size.card-small`), in its section's shape and colour, with its
-    kind's icon. It shows its name, and its value with its unit where the
-    graph gives one (its facts). It has one output port, and a wire runs
-    from it to each port that uses it. It is dragged and copied as any card,
-    so a copy can stand beside each user. An observables part names the
-    studies it reads. So each such wire runs from the study into the part,
-    by the data itself, and the part stands after the studies
-    ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
+The canvas is a node editor
+([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md) decision 4).
+Each node is a card. The page draws a card as its node says it, and adds
+nothing (§ 7.6).
 
-    Every wire is a smooth curve plugged from connector to connector. The
-    wires that join the same two connectors are drawn as one curve. A curve
-    is coloured by what it carries, its `type`, with one colour token for
-    each type, and its connectors take the same colour. A curve that carries
-    more than one type, as one between two stages may, is drawn in the plain
-    wire colour, and so is a connector where curves of several colours
-    meet. The legend shows that colour, in the declaration's words
-    (`says.several`), where such a curve is drawn. No box, band or frame stands
-    around any node. A category, a part's section, is its card's shape and
-    colour, declared per section. The shape is a word of a closed list. A
-    stage wears the shape and colour of the section it is made from. A kind
-    is its card's icon (§ 8.1). A legend shows them. A card may be folded.
+- **Its title bar** is tinted by its group's colour, with its kind's icon
+  and its name. A part's group is its section. A stage's group is the
+  section it is made from.
+- **Its kind line** holds its kind and its state's word, with a tag for
+  each of the person's grouping folders that holds it. The card widens to
+  hold that line up to its widest (`size.card-wide`), and wraps it only
+  past that.
+- **Its facts** stand under that line (§ 7.6). Then come its ports.
+- **Its look.** No box, band or frame stands around any node. A category,
+  a part's section, is its card's shape and colour, declared per section.
+  The shape is a word of a closed list. A stage wears the shape and colour
+  of the section it is made from. A kind is its card's icon (§ 8.1). A
+  legend shows them.
+- A card may be folded.
 
-    **A card may stand in several places.** The person puts a copy of any
-    card where it serves, so links stay short and untangled. The wires are
-    shared out among the copies by one rule (the person, 2026-11-29:
-    "multiple connection is only needed when we have a short of one side"):
-    - Every wire attaches to exactly one card at each end.
-    - A card carries more than one of its node's wires only when its node
-      has fewer cards than wires. Then every card carries at least one wire
-      before any card takes a second. With enough cards, each card carries
-      one wire.
-    - Among the assignments that hold to that, the one whose wires are
-      shortest in all is chosen. A wire's length counts the gap between its
-      two cards' facing edges, which is none where they overlap, and the
-      rise between its own two ports. The choice is made again as cards
-      move.
-    - The choice is one minimum-cost assignment of each node's wires
-      together. Where both ends of wires stand as several cards, each node's
-      wires are assigned in turn, with the others held, until a round
-      shortens them no further (`attach`).
+#### A part's card
 
-    Each copy is numbered by the first number that none of its node's copies
-    holds. So a canvas drawn again with its copies kept never gives one
-    number twice. Selecting any copy lights every copy, since they are one
-    node. The editor edits the node's one file through any of them. Copies,
-    like positions, are the page's alone and are never stored.
+- A part's card shows each of its ports, always, one connector for each,
+  but for a port nothing can ever reach (below). A port no wire reaches
+  keeps its connector.
+- A component's named groups are its ports, each of its own type
+  ([`models.md`](models.md) § 11.2).
+- It has a row for each of its own ports, and a row for each object that
+  has one, with that object's facts, such as the material on a group or
+  the condition on it. A row's words are its port's (§ 7.6).
+- A row's label and its sentence start at the row's top. A sentence that
+  wraps runs down inside its own row.
+- A port whose names are no node of the graph has no connector, since
+  nothing ever reaches it: its types are no kind of node, and nothing a
+  wire carries. Each name such a port holds is a tag on the card's kind
+  line.
+- An object with no port is read in the inspector. A finding on an object
+  is counted on its port's row. Where the object has no port, the finding
+  is counted on the card's badge.
 
-    **The person's note.** A part's file, or a definition's table, may hold
-    `note = "…"`. It is written like any key, and never by femkit. It is the
-    person's words, and no value rests on it. It is kept out of everything a
-    case or a kept value is made from. Its card shows it on one line under
-    its name, after the declaration's pencil (`controls.note`). It is cut
-    short where it outruns the card, and shown whole on hover and in the
-    inspector.
+#### A stage's card
 
-    **The project's banner.** The node the graph names as its head
-    (`heads`, § 7.6) is no card and no wire's end, but it heads the canvas.
-    It is a quiet panel, fixed at the canvas's top-left, over the canvas,
-    and still while the canvas pans and zooms. It shows:
-    - its kind's icon and the project's own name;
-    - its note;
-    - its facts: its description, as its file writes it;
-    - how many cards each section holds, each by its section's swatch.
+- A stage's card has no port rows. It has one connector on each side at
+  most: one where every file it takes comes in, and one where every file
+  it gives goes out.
+- A side no wire reaches has none: a geometry takes no file, and no stage
+  of the job reads what its observe gives.
+- Each connector stands at the middle of its edge.
+- The card holds its words alone: its title, its kind and state line, and
+  its facts. A stage's port has no words (§ 7.6), and a row with nothing in
+  it would leave the card blank.
+- **One curve joins two stages**, however many files flow from one to the
+  other: the Elmer mesh and the mesh report run from convert to solve as
+  one curve. A click on it says each file it carries (*Wires*, below).
+- A file no stage reads, such as a geometry's BREP file, is listed in its
+  stage's inspector, with the line that opens it (§ 2.1).
 
-    The first draw, a fit and **reset layout** stand the whole graph below
-    the banner, so it covers no card. The person folds it to its name
-    (`controls.banner-fold`, `controls.banner-open`). The fold is kept while
-    the page is open.
+#### A small card of its own
 
-    **Where nodes stand is the page's alone.** It is never the project's,
-    and never stored: a position says nothing of what connects to what.
-    - ELK proposes where the cards first stand, by the wires that run
-      forward in the reading order ([`projects.md`](projects.md) § 4). It
-      proposes positions only: no routes and no compound nodes.
-    - The first draw and **reset layout** fit every card in view, down to
-      the readable minimum.
-    - The person drags any card anywhere, and the curves follow. A port's
-      dot stays on the side facing the cards its wires come from.
-    - A refresh of the same graph keeps where the person put each card. ELK
-      places only the cards the refresh adds.
-    - Each drawing keeps its own arrangement while the page is open: the
-      flowchart of each project and study, and, in Runs, each job's. A job
-      chosen that was not drawn before is a first draw, so every card of it
-      stands in view. Coming back to a drawing finds its cards, its copies
-      and its view where the person left them.
-    - **Reset layout** returns to ELK's proposal.
-    - The canvas's toolbar opens pan, zoom, a minimap and the legend. The
-      legend shows each section's shape, colour and icon, each stage kind's
-      in its section's look, and each wire's colour.
+An object kind the declaration names (`canvas.cards`, the definitions) is
+**a small card of its own**
+([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md) decision 4).
 
-    React Flow draws the cards and wires and places none itself
-    ([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md)).
-  - **The inspector** shows the selected node whole. Its head names the
-    node as its card does, with its state's word and its state's name
-    beside it ([`api.md`](api.md) § 4.4), and never its address (§ 7.6).
-    For a part, it is the part's text, as its file holds it, with its
-    comments. A component's geometry script is included. Beside the text
-    stand:
-    - the help of every key the part may hold: its sentence, its unit or
-      choices, whether it is required, and, where it names one, the
-      manual's section that explains it beyond its sentence
-      ([`core.md`](core.md) § 2);
-    - each port, with the names it may hold.
+- It is smaller (`size.card-small`), in its section's shape and colour,
+  with its kind's icon.
+- It shows its name, and its value with its unit where the graph gives one
+  (its facts).
+- It has one output port, and a wire runs from it to each port that uses
+  it.
+- It is dragged and copied as any card, so a copy can stand beside each
+  user.
 
-    A component's contract is shown beside its script, and the groups it
-    promises are its ports. Below are the part's findings, each saying what
-    is wrong and what would be right. The text is a plain text editor, for a
-    project the person's own tools may not reach. Saving writes exactly the
-    text typed. A save is refused when the file changed since it was opened.
-    There is no form per key, and no structured editing. The editor has its
-    own undo while typing, and there is no undo of a saved file
-    ([`projects.md`](projects.md) § 7;
-    [ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md);
-    [ADR 0024](../decisions/0024-codemirror-text-editor.md)). Each file the
-    graph gives a node carries the action that saves it, `NodeFile.save`. The
-    door builds it: `project save` of the file's address and the SHA-256 it
-    was read with, with its text the one value to fill. Each part node
-    carries its keys (§ 8.3). So the page names no operation or field to
-    edit. The save opens docked beside the workspaces. Its plan, the impact,
-    is shown first, and marked on the diagram by its findings' subjects.
-- **Every canvas action is also a keyboard action.** This covers moving
-  through the nodes, and opening a part, a finding or a template. Past Tab
-  and Enter, not built yet (plan § 4, item 21).
-- **The side column**, beside the canvas, holds the inspector and the
-  panels as tabs. The inspector appears and takes focus when a node is
-  selected. The tabs are these, each named by one word that names nothing
-  else on the page:
-  - First, **Master list**: the project's master list, from the canvas's
-    own graph. The graph's head, the project, stands at its head (`heads`,
-    § 7.6). Under it stands every part by its section, in the layout's
-    order, with each definition and each material under Definitions. Each
-    entry is in its category's shape and colour, with its kind's icon, its
-    state's word, and its findings counted. A press selects it and brings
-    its card, the first of its copies, into view. `Parts` is the
-    breadcrumb's word for the Project workspace alone (§ 8.1).
-  - **Findings**: the findings of `project check`, alone, each leading to
-    its node. The project's own findings are among them.
-  - **Cases**: each case with its axis values, the case columns of
-    `case list`, and `study prep`. A case's stages and their states are
-    Runs', where the case is chosen (below), never this tab's.
-  - **Progress**: the running operation's (§ 2.1).
+#### Connectors
 
-  Today the Cases tab shows each case's stages and states too: not built
-  yet: plan § 4, checklist item 21, G.
+- A connector is a round dot for an output, and a triangle pointing into
+  its card for an input, one size for both. Every connector stands inside
+  its card's border.
+- It sits on the edge that faces the cards its wires come from or go to:
+  the side most of their other ends stand on, read again as cards move.
+  Where none is on either side, an input is on the left and an output on
+  the right ([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md)
+  decision 4).
 
-  So the canvas fills the height under one header row. That row holds, in
-  this order:
-  - the workspace's title;
-  - the context's choosers;
-  - its next step, after the choosers it acts on, as the person's mockup of
-    Runs shows it (2026-11-29);
-  - at its end, Refresh (`controls.refresh`): its document and its panels
-    read again whole from the person's files, past the check of § 9.1.
+#### Wires
 
-  The canvas's own controls stand in a toolbar above it, over no node. The
-  fit shows the whole graph, but never at a zoom below the readable minimum
-  (`size.readable` over the smallest type, tokens). Past that minimum, the
-  graph opens at that zoom on its content's top-left, and the person pans.
-  On a narrow screen the column becomes drawers.
-- **Runs** is the study's workflow graph ([`workflow.md`](workflow.md) § 3)
-  in the engine chosen in its header, beside the study (the person,
-  2026-11-29). The engine is the context `engine` (§ 8.1). Its choices are
-  the engines that can solve the study chosen, as the study's own row of
+- Every wire is a smooth curve plugged from connector to connector
+  ([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md) decision
+  4). It ends at its input's triangle. The wires that join the same two
+  connectors are drawn as one curve.
+- A curve is coloured by what it carries, its `type`, with one colour
+  token for each type, and its connectors take the same colour.
+- A curve that carries more than one type, as one between two stages may,
+  is drawn in the plain wire colour. So is a connector where curves of
+  several colours meet. Where such a curve is drawn, the legend shows that
+  colour, in the declaration's words (`says.several`).
+- A wire runs as the data says: from what gives or is named to what takes
+  or names it (§ 7.6). So an observables part, which names the studies it
+  reads, has a wire from each of them, and stands after them
+  ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
+- **A click on a wire** lights every wire under the click and their ends,
+  and dims the rest. It says each file or reference they carry, by the
+  first `sentences.wire` template it fills (§ 8.1). A second click lets
+  them go.
+
+#### Selecting, and the pointer
+
+- Selecting a card, or reaching it by Tab, lights it, its wires and their
+  other ends, and dims the rest.
+- The pointer passing over a card or a wire lights nothing.
+
+#### Copies
+
+**A card may stand in several places**
+([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md) decision 4).
+The person puts a copy of any card where it serves, so links stay short
+and untangled. The wires are shared out among the copies by one rule:
+
+- Every wire attaches to exactly one card at each end.
+- A card carries more than one of its node's wires only when its node has
+  fewer cards than wires. Then every card carries at least one wire before
+  any card takes a second. With enough cards, each card carries one wire.
+- Among the assignments that hold to that, the one whose wires are
+  shortest in all is chosen. A wire's length counts the gap between its
+  two cards' facing edges, which is none where they overlap, and the rise
+  between its own two ports. The choice is made again as cards move.
+- The choice is one minimum-cost assignment of each node's wires together.
+  Where both ends of wires stand as several cards, each node's wires are
+  assigned in turn, with the others held, until a round shortens them no
+  further (`attach`).
+
+What the copies share:
+
+- Each copy is numbered by the first number that none of its node's copies
+  holds. So a canvas drawn again with its copies kept never gives one
+  number twice.
+- Selecting any copy lights every copy, since they are one node.
+- The editor edits the node's one file through any of them.
+- Copies, like positions, are the page's alone, and are never stored.
+
+#### The person's note
+
+A part's file, or a definition's table, may hold `note = "…"`.
+
+- It is written like any key, and never by femkit. It is the person's
+  words, and no value rests on it. It is kept out of everything a case or
+  a kept value is made from.
+- Its card shows it on one line under its name, after the declaration's
+  pencil (`controls.note`).
+- It is cut short where it outruns the card, and shown whole on hover and
+  in the inspector.
+
+#### The project's banner
+
+The node the graph names as its head (`heads`, § 7.6) is no card and no
+wire's end, but it heads the canvas. Its banner is a quiet panel, fixed at
+the canvas's top-left, over the canvas, and still while the canvas pans
+and zooms. It shows:
+
+- its kind's icon and the project's own name;
+- its note;
+- its facts: its description, as its file writes it;
+- how many cards each section holds, each by its section's swatch.
+
+The first draw, a fit and **reset layout** stand the whole graph below the
+banner, so it covers no card. The person folds it to its name
+(`controls.banner-fold`, `controls.banner-open`). The fold is kept while
+the page is open.
+
+#### Where nodes stand
+
+Where nodes stand is the page's alone. It is never the project's, and
+never stored: a position says nothing of what connects to what. React Flow
+draws the cards and wires, and places none itself
+([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md)).
+
+- ELK proposes where the cards first stand, by the wires that run forward
+  in the reading order ([`projects.md`](projects.md) § 4). It proposes
+  positions only: no routes and no compound nodes.
+- The first draw, a fit and **reset layout** show the whole graph, but
+  never at a zoom below the readable minimum (`size.readable` over the
+  smallest type, tokens). Past that minimum, the graph opens at that zoom
+  on its content's top-left, and the person pans.
+- The person drags any card anywhere, and the curves follow. A port's
+  connector stays on the side facing the cards its wires come from.
+- A refresh of the same graph keeps where the person put each card. ELK
+  places only the cards the refresh adds.
+- Each drawing keeps its own arrangement while the page is open: the
+  flowchart of each project and study, and, in Runs, each job's. A job
+  chosen that was not drawn before is a first draw, so every card of it
+  stands in view. Coming back to a drawing finds its cards, its copies and
+  its view where the person left them.
+- **Reset layout** returns to ELK's proposal.
+
+The canvas's own controls stand in a toolbar above it, over no node. The
+toolbar opens pan, zoom, a minimap and the legend. The legend shows each
+section's shape, colour and icon, each stage kind's in its section's look,
+and each wire's colour, each in the declaration's words.
+
+#### The inspector
+
+The inspector shows the selected node whole.
+
+- Its head names the node as its card does, with its state's word and its
+  state's name beside it ([`api.md`](api.md) § 4.4), and never its address
+  (§ 7.6).
+- For a part, it is the part's text, as its file holds it, with its
+  comments. A component's geometry script is included. Beside the text
+  stand:
+  - the help of every key the part may hold ([`core.md`](core.md) § 2):
+    - its sentence;
+    - its unit or choices;
+    - whether it is required;
+    - where it names one, the manual's section that explains it beyond its
+      sentence;
+  - each port, with the names it may hold.
+- A component's contract is shown beside its script, and the groups it
+  promises are its ports.
+- Below stand the part's findings, each saying what is wrong and what
+  would be right.
+
+**The text is a plain text editor**, for a project the person's own tools
+may not reach
+([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)
+decision 6; [ADR 0024](../decisions/0024-codemirror-text-editor.md)).
+
+- Saving writes exactly the text typed. A save is refused when the file
+  changed since it was opened.
+- There is no form per key, and no structured editing.
+- The editor has its own undo while typing, and there is no undo of a
+  saved file ([`projects.md`](projects.md) § 7).
+- Each file the graph gives a node carries the action that saves it,
+  `NodeFile.save`. The door builds it: `project save` of the file's
+  address and the SHA-256 it was read with, its text the one value to
+  fill. Each part node carries its keys (§ 8.3). So the page names no
+  operation or field to edit.
+- The save opens docked beside the workspaces. Its plan, the impact, is
+  shown first (§ 2.4).
+
+#### The keyboard
+
+Every canvas action is also a keyboard action: moving through the nodes,
+and opening a part, a finding or a template. What goes past Tab and Enter
+is not built yet (plan § 4, item 21).
+
+#### The side column
+
+The side column stands beside the canvas. It holds the inspector and the
+panels as tabs, each named by words that name nothing else on the page:
+
+- **Details**: the inspector. It appears, and takes focus, when a node is
+  selected.
+- **Master list**: the project's master list (above).
+- **Findings**: the findings of `project check`, alone, each leading to
+  its node. The project's own findings are among them.
+- **Cases**: each case with its axis values, the case columns of
+  `case list`, and `study prep`. A case's stages and their states are
+  Runs', where the case is chosen, never this tab's
+  ([`workflow.md`](workflow.md) § 7).
+- **Progress**: the running operation's (§ 2.1).
+
+#### Runs
+
+**Runs** is the study's workflow graph ([`workflow.md`](workflow.md) § 3),
+in the engine chosen in its header, beside the study
+([ADR 0032](../decisions/0032-one-job-per-case.md) decision 8). It is drawn
+by the same graph element as the canvas. Its header row chooses the
+project and the study, then:
+
+- **The engine** is the context `engine` (§ 8.1). Its choices are the
+  engines that can solve the study chosen, as the study's own row of
   `study list` lists them (`engines`, by the one rule `solvers`,
   [`models.md`](models.md) § 5.1). Where only one can, it is taken without
-  asking (§ 8.1), and it is chosen again when the study changes. Where none
-  can, its chooser says why, in the declaration's words (`empty`, § 8.1).
-  Until one is chosen, no stage is drawn.
+  asking (§ 8.1), and it is chosen again when the study changes. Where
+  none can, its chooser says why, in the declaration's words (`empty`,
+  § 8.1). Until one is chosen, no stage is drawn.
+- **The machine** is the one whose run folder's facts Runs lays over the
+  drawing (§ 2.4). A study's run folder is set for one machine once, and
+  never for another: a second machine is a second run folder
+  ([`jobs.md`](jobs.md) § 1). So choosing another machine lays that
+  machine's facts over the same drawing, and changes no stage
+  ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+  decision 1).
+- **The job** is chosen last, and is Runs' one case choice
+  ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 8). It is the
+  context `job` (§ 8.1). Its choices are the study's geometry job and each
+  case's job in the engine chosen, the job boxes of `study flow`'s graph
+  (§ 7.6). A case has one job, which every prep writes again whole
+  ([`jobs.md`](jobs.md) § 1.2). Each choice is named as its box is, a
+  case's job by its axis values, `size-0.05m`. Each says its state's word,
+  read from its stages' ([`api.md`](api.md) § 4.4; [`jobs.md`](jobs.md)
+  § 5.5). The first is chosen without asking (§ 8.1), so Runs never draws
+  several cases at once.
 
-  The stages are drawn without a machine. Each card holds its design facts,
-  and a run part apart from them that only the run layer fills (§ 7.6).
-  The **machine** chosen beside them names the run folder whose facts are
-  laid over the drawing: each stage's state, its stage folder and its runs.
-  A study's run folder is set for one machine once, and never for another;
-  a second machine is a second run folder ([`jobs.md`](jobs.md)). So
-  choosing another machine lays that machine's facts over the same drawing,
-  and changes no stage.
+When the engine or the machine changes, the job of the same case stays
+chosen, where the new choice has one. That is not built yet: the job's
+choice is cleared, and the first job is chosen (plan § 4, item 21).
 
-  The **job** it draws is chosen last, and is Runs' one case choice (the
-  person, 2026-12-02: "one run diagram presents one job … the run should be
-  something with a selection dropping menu that switches between them";
-  [ADR 0032](../decisions/0032-one-job-per-case.md) decision 8). The job is
-  the context `job` (§ 8.1). Its choices are the study's geometry job and
-  each case's job in the engine chosen. Every prep writes a case's job
-  again whole, so a case has one job (ADR 0032 decision 5;
-  [`workflow.md`](workflow.md) § 7). Each choice is named as its box
-  is, a case's job by its axis values, `size-0.05m` (§ 7.6). Each choice says its state's word ([`api.md`](api.md)
-  § 4.4). They are the job boxes of `study flow`'s graph, and the first is
-  chosen without asking (§ 8.1), so Runs never draws several cases at once.
-  **The engine and the job stand in the header alone** (the person,
-  2026-12-12): no card says either. Runs' next step stands after the
-  choosers it acts on. While the
-  stages are to make, it is `study prep`, and its press is worded
-  **Prepare**, as the person's mockup words it. Prepare names `study prep`
-  alone, the one verb that prepares ([`api.md`](api.md) § 2). Once the
-  chosen job's stages offer it, it is that job's launch:
+**The engine and the job stand in the header alone**: no card says either.
 
-  ```text
-  Runs   study [potential_distribution ▾]   engine [elmer ▾]   machine [this machine ▾]   job [size-0.05m ▾]   (Launch)
+**Its next step**, while the stages are to make, is `study prep`, and its
+press is worded **Prepare**
+([ADR 0022](../decisions/0022-one-prep-step.md) decision 5). Prepare names
+`study prep` alone, the one verb that prepares ([`api.md`](api.md) § 2).
+Once the chosen job's stages offer it, it is that job's launch.
 
-  (geometry · shared by 3 cases)──▶[mesh]──▶[convert]──▶[solve]──▶[read]──▶[observe]
-                                   size = 0.05 m        loop: <its axes> · <n> sets, where the study has one
+The diagram shows Runs' header row, the chosen job's stages, and its job
+chooser opened:
 
-  job [▾]  geometry             up to date
-           size-0.1m            running
-           size-0.05m           waiting
-           size-0.025m          waiting
-  ```
+```mermaid
+flowchart TB
+    subgraph HEAD["Runs' header row"]
+        direction LR
+        R["Runs"] ~~~ ST["study [potential_distribution ▾]"] ~~~ EN["engine [elmer ▾]"] ~~~ MA["machine [this machine ▾]"] ~~~ JO["job [size-0.05m ▾]"] ~~~ LA["(Launch)"]
+    end
+    G("geometry · shared by 3 cases<br/>(the geometry job's, drawn once)")
+    subgraph CHAIN["the job size-0.05m"]
+        direction LR
+        ME["mesh<br/>size = 0.05 m"] --> CO["convert"] --> SO["solve<br/>loop: &lt;its axes&gt; · &lt;n&gt; sets,<br/>where the study has one"] --> RE["read"] --> OB["observe"]
+    end
+    G -->|"feeds its mesh"| CHAIN
+    subgraph PICK["job [▾]"]
+        direction TB
+        P1["geometry · up to date"] ~~~ P2["size-0.1m · running"] ~~~ P3["size-0.05m · waiting"] ~~~ P4["size-0.025m · waiting"]
+    end
+    HEAD ~~~ CHAIN
+    HEAD -.->|"the job chooser, opened"| PICK
+```
 
-  The stages drawn, and every action they offer, follow the engine chosen.
+#### What Runs draws
+
+- It draws the chosen job's stages alone, as the chosen engine's route
+  composes them ([`framework.md`](framework.md) § 7.1;
+  [`workflow.md`](workflow.md) § 2.4), and their typed wires, each card
+  coloured by its word (§ 7.6).
+- Each card holds its design facts, and a run part apart from them that
+  only the run layer fills (§ 7.6).
+- The stages drawn, and every action they offer, follow the engine chosen.
   Those actions are `study flow --engine`, its `study prep` and each job's
   `job launch`. The page takes the engine for every request field that
-  takes it, as it takes the study (`context`, § 8.1). Choosing another
-  engine draws that engine's own stages
-  ([ADR 0020](../decisions/0020-each-engine-its-own-stages.md)), and keeps
-  the job of the same case where that engine has one. Runs is drawn by the
-  same graph element as the canvas. It draws the chosen job's stages alone
-  and their typed wires, each card coloured by its word (§ 7.6). A stage
-  of another job that the chosen job reads, the study's geometry, is drawn
-  once, at the input it feeds. Pressing it chooses that job. Each of the
-  case's axis values is shown on the card it is fed to. The solve's card
-  shows the loop's axes, how many sets it runs and, once it ran, its count
-  ([`workflow.md`](workflow.md) § 3; [`jobs.md`](jobs.md)). Runs
-  never draws two jobs in one drawing. It never repeats a case's chain,
-  never draws a card for each set of a loop, and never shows the ranks or
-  threads a stage runs on.
+  takes it, as it takes the study (`context`, § 8.1).
+- Choosing another engine draws that engine's own stages
+  ([ADR 0020](../decisions/0020-each-engine-its-own-stages.md)).
+- A stage of another job that the chosen job reads, the study's geometry,
+  is drawn once, at the input it feeds. Pressing it chooses that job.
+- Each of the case's axis values is shown on the card it is fed to. The
+  solve's card shows the loop's axes, how many sets it runs and, once it
+  ran, its count ([`workflow.md`](workflow.md) § 3; [`jobs.md`](jobs.md)
+  § 5.6).
+- Runs never draws two jobs in one drawing. It never repeats a case's
+  chain, never draws a card for each set of a loop, and never shows the
+  ranks or threads a stage runs on.
+- Each job's launch is offered by its stages' states, once the job before
+  it finished ([`jobs.md`](jobs.md) § 5.5).
+- Selecting a stage shows the stage view (§ 2.1) and its state's next
+  steps: `study prep`, `job launch`, `job cancel`. Opening it opens the
+  parts it is made from (§ 2.4).
 
-  **A solve's card shows the map, line by line**: its input as written;
-  each line's origin, the key of the person's file its value comes from;
-  and whether the engine's map writes each line, or why the engine lacks
-  it ([`translation.md`](translation.md) § 5). That is card →
-  code, in view. It is not built yet: plan § 4, checklist item 21, G. A
-  solve's record holds its outcomes, which `case show` already says
+#### A solve's map, line by line
+
+A solve's card shows the map, line by line:
+
+- its input as written;
+- each line's origin: the key of the person's file its value comes from;
+- whether the engine's map writes each line, or why the engine lacks it
   ([`translation.md`](translation.md) § 5).
 
-  Selecting a stage shows the stage view (§ 2.1) and its state's next
-  steps: `study prep`, `job launch`, `job cancel`. Opening it opens the
-  parts it is made from in the text editor. Then come the review of prep's
-  plan before a job is launched, the result tables and analyses, and where
-  each field file is for ParaView.
-- **Operations** is every operation the page offers, as a form (§ 2.1), for
-  what no workspace shows. An operation of the command line alone has no
-  form there: an action that names one is drawn as its line to copy
-  (§ 7.2).
-- **On a narrow screen** the palette and the inspector become drawers over
-  the canvas.
+So the card shows, in view, the code it becomes. It is not built yet
+(plan § 4, item 21).
 
-A person's way through it, from a new project, is this. The parts come
-first, in Project, engine-neutral. Then come the stages one engine makes of
-them, in Runs, for the engine chosen (§ 2.4; [`framework.md`](framework.md)
-§ 7):
+A solve's record holds its outcomes. `case show` says them, and the
+solve's card says each line its engine lacks, among its facts
+([`translation.md`](translation.md) § 5; § 7.6).
+
+#### Operations
+
+**Operations** is every operation the page offers, as a form (§ 2.1), for
+what no workspace shows. An operation of the command line alone has no
+form there: an action that names one is drawn as its line to copy (§ 7.2).
+
+#### A narrow screen
+
+On a narrow screen, the palette and the side column become drawers over
+the canvas. The side column becomes two: the inspector's and the panels'.
+The palette's drawer is not built yet, as the palette is not (plan § 4,
+item 21).
+
+#### A person's way through it
+
+From a new project, the parts come first, in Project, engine-neutral. Then
+come the stages one engine makes of them, in Runs, for the engine chosen
+(§ 2.4; [`framework.md`](framework.md) § 7). Then come the review of prep's
+plan before a job is launched, the result tables and analyses, and where
+each field file is for ParaView.
 
 ```mermaid
 flowchart LR
@@ -561,71 +868,83 @@ flowchart LR
     O --> A["results and analyses;<br/>fields in ParaView"]
 ```
 
-The Project workspace, Runs with its Prepare, Operations, progress and the
-documents are built. The results view is not built yet (plan § 4,
-checklist item 21, G): today a result is shown as a form under
-Operations. For the engine chosen, Runs draws the stages its route
-composes: Elmer's geometry, meshing, conversion, solve, read and observe
-stages; NGSolve's geometry, Netgen's meshing, solve, read and observe
-stages; and, in either, a translate stage for each translator of the
-project's that a part reading the study needs, between the read and the
-observe stage. It draws none before an engine is chosen. Each job's launch is
-offered by its stages' states, once the job before it finished.
-
 ### 2.3 The document viewer
 
-- **The document viewer** opens in its own tab at `/docs`. Its token is
-  handed over in the address's fragment, as the page's own is (§ 5). It
-  shows every Markdown file under `docs/`, and the root documents that
-  `PROJECT_CONTRACT.md` § 2 names. It takes those by name, so a local file
-  beside them is never shown. It shows them as a tree of folders that
-  expand. It renders each document as GitHub does: tables, code, math
-  (KaTeX) and Mermaid diagrams. A diagram that cannot be drawn says so in
-  the declaration's words (`says.no-drawing`), with the drawing library's
-  own message after them. Links work as in the repository:
-  - a link to another of these documents opens it in the viewer, at its
-    section, and the browser's back and forward move through them;
-  - a link to any other file of the repository shows its path, and is not
-    followed;
-  - a link outside opens in a new tab.
+#### What the viewer shows
 
-  A section of a document has an address of its own, so a tooltip or a
+- The document viewer opens in its own tab at `/docs`. Its token is handed
+  over in the address's fragment, as the page's own is (§ 5).
+- It shows every Markdown file under `docs/`, and the root documents that
+  `PROJECT_CONTRACT.md` § 2 names. It takes those by name, so a local file
+  beside them is never shown.
+- It shows them as a tree of folders that expand.
+- It renders each document as GitHub does: tables, code, math (KaTeX) and
+  Mermaid diagrams. A diagram that cannot be drawn says so in the
+  declaration's words (`says.no-drawing`), with the drawing library's own
+  message after them.
+- A section of a document has an address of its own, so a tooltip or a
   finding can link to it.
-- **It cannot be made to reach beyond its documents.** The server serves a
-  path only when it is on the list `GET /api/docs` gives. That list is made
-  by walking those folders without following a symbolic link. So no
-  spelling of a path reaches another file, and a document's text is never
-  sent as anything but text. The page renders a document's raw HTML as
-  text. It follows no `javascript:` link. It loads an image only from that
-  list. It applies a diagram's or a formula's styles through the page's
-  object model. So the content-security policy (§ 5) holds without an
-  exception.
-- **Each heading's anchor is the server's**, by GitHub's rule. The same
-  function checks a formulation's sections ([`models.md`](models.md) § 4).
-  So these always agree: a link written in one document, a section a
-  formulation names, and the viewer's address of that section.
+
+#### Links
+
+Links work as in the repository:
+
+- a link to another of these documents opens it in the viewer, at its
+  section, and the browser's back and forward move through them;
+- a link to any other file of the repository shows its path, and is not
+  followed;
+- a link outside opens in a new tab.
+
+#### The viewer cannot be made to reach beyond its documents
+
+- The server serves a path only when it is on the list made by walking
+  `docs/` without following a symbolic link, with the root documents taken
+  by name: the Markdown files `GET /api/docs` gives, and every image under
+  `docs/`. So no spelling of a
+  path reaches another file, and a document's text is never sent as
+  anything but text.
+- The page renders a document's raw HTML as text. It follows no
+  `javascript:` link. It loads an image only from that list.
+- It applies a diagram's or a formula's styles through the page's object
+  model. So the content-security policy (§ 5) holds without an exception.
+
+#### Each heading's anchor is the server's
+
+The server makes each heading's anchor by GitHub's rule. The same function
+checks a formulation's sections ([`models.md`](models.md) § 4). So these
+always agree:
+
+- a link written in one document;
+- a section a formulation names;
+- the viewer's address of that section.
 
 ### 2.4 The two drawings, and how they relate
 
 The chain from the person's files to the run folders, and its two layers,
-are told once, in [`framework.md`](framework.md) § 7. The page draws views of
-it. There are two drawings, one `Graph` each (§ 7.6), drawn by the one
-graph element, and never a third. The flowchart draws the person's parts,
-in Project. The workflow draws the stages one engine's route makes of a
-case, in Runs. Both are the design layer, and both are drawn without a
-machine. Runs lays the run layer's facts of the machine chosen over the
-workflow: each stage's state, its stage folder and its runs, in each card's
-run part (§ 7.6). The two drawings' one relation is declared: a stage's
-`record`. It is never inferred from a name or a position. The
-flowchart's boxes are tags on the cards they hold, never frames (§ 7.6).
-The workflow's boxes are its jobs, and one is drawn at a time
-([`jobs.md`](jobs.md) § 1.2;
-[ADR 0032](../decisions/0032-one-job-per-case.md) decision 8; § 2.2):
+are [`framework.md`](framework.md) § 7's. The page draws two views of it,
+each one `Graph` (§ 7.6) drawn by the one graph element, and never a third
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 1):
+
+- The **flowchart** draws the person's parts, in Project. It is
+  engine-neutral: it draws no stage, engine, tool, machine or map's row
+  (§ 2.2, *The canvas*).
+- The **workflow** draws the stages the chosen engine's route makes of a
+  case, in Runs. Those stages are made only once an engine is chosen.
+
+Both are the design layer, and both are drawn without a machine. Runs lays
+the run layer's facts of the machine chosen over the workflow: each stage's
+state, its stage folder and its runs, in each card's run part (§ 7.6).
 
 | drawing | where | nodes | ports and wires | boxes, each a tag | derived by |
 |---|---|---|---|---|---|
-| **flowchart** | Project | each part and object, laid out by section, in the sections' order (§ 7.6) | the fields that name another part or a group, typed by `ref`; each reference | each of the person's grouping folders, a tag on its parts | `project graph` ([`models.md`](models.md) § 11.2) |
-| **workflow** | Runs | each stage of the job chosen (one case's, or the study's geometries), and, once, each stage of another job it reads. Each card's run part holds the machine's facts, laid over | each artifact a stage takes or gives, typed; each flowing | None. The job is the drawing, chosen in the header, and no card shows it (§ 2.2). Its state's word, read from its stages' ([`jobs.md`](jobs.md)), stands beside its name in the chooser | `study flow` ([`workflow.md`](workflow.md) §§ 3, 5), the run part from the jobs domain's facts |
+| **flowchart** | Project | Each part and object, laid out by section, in the sections' order (§ 7.6). | Each field that names another part or a group is a port typed by its `ref`, and each reference a wire. | Each of the person's grouping folders is a tag on its parts. | `project graph` ([`models.md`](models.md) § 11.2) |
+| **workflow** | Runs | Each stage of the job chosen, and, once, each stage of another job it reads. | Each artifact a stage takes or gives is typed, and each one flowing is a wire. | None: the job is the drawing, chosen in the header. | `study flow` ([`workflow.md`](workflow.md) §§ 3, 5), its run part from the jobs domain's facts |
+
+The workflow's job is one case's, or the study's geometries. The
+workflow's boxes are its jobs, and one is drawn at a time
+([`jobs.md`](jobs.md) § 1.2;
+[ADR 0032](../decisions/0032-one-job-per-case.md) decision 8; § 2.2).
 
 ```mermaid
 flowchart LR
@@ -641,39 +960,53 @@ flowchart LR
     IM -->|"stages made anew<br/>or no longer needed"| RW
 ```
 
-- **The flowchart is the person's parts, and the workflow is what one
-  engine's route makes of a case** ([`framework.md`](framework.md) § 7).
-  The flowchart draws the parts: the phases, engine-neutral. It draws no
-  stage, engine, tool, machine or map's row. The workflow draws the stages
-  the chosen engine's route composes. Those stages are made only once an
-  engine is chosen.
-- **Selecting relates the views.** Selecting a part marks the stages made
-  from it in the workflow:
-  - a component marks its geometry stages;
-  - a recipe marks the engine's meshing and conversion stages in view;
-  - a study marks all of its own.
+#### One relation: a stage's record
 
-  Selecting a stage marks its parts in the flowchart, and the other stages
-  of its job. A part selected chooses, in Runs, the first job holding a
-  stage made from it. Both the marking of a stage's job and that choice
-  are not built yet (plan § 4, item 21).
-- **Opening a stage** opens the parts it is made from in the inspector, as
-  text. A stage has no text of its own.
-- **Prepare** runs `study prep` for the study in view. Its machine is the
-  one Runs' machine chooser holds; where none is chosen, as from the Project
-  workspace, it is prep's default machine ([`jobs.md`](jobs.md) § 3, step
-  2). Its plan is shown first, as every changing action's is, and written
-  on the person's yes. In Runs, it runs for the engine the selector holds,
-  which every stage's action carries too. From the Project workspace's
-  study, the engine that solves is asked first, as the action's one fill.
-  Its choices are the
-  engines that can solve the study (`solvers`,
-  [`models.md`](models.md) § 5.1), and one of them is required, as
-  `study prep`'s `--engine` is. Where only one can, it is taken without
-  asking (§ 8.1). The workflow then shows what prep made
-  ([`workflow.md`](workflow.md) § 7).
-- **Saving a part** shows its impact (§ 8.5) before it writes, marked on
-  both drawings.
+The two drawings' one relation is declared: a stage's `record` (§ 7.6). It
+is never inferred from a name or a position.
+
+#### Selecting
+
+Selecting a part marks the stages made from it in the workflow:
+
+- a component marks its geometry stages;
+- a recipe marks the engine's meshing and conversion stages in view;
+- a study marks all of its own.
+
+Selecting a stage marks its parts in the flowchart, and the other stages of
+its job. A part selected chooses, in Runs, the first job holding a stage
+made from it. Both markings of a selected stage, and that choice, are not
+built yet (plan § 4, item 21).
+
+#### Opening a stage
+
+Opening a stage opens the parts it is made from in the inspector, as text.
+A stage has no text of its own.
+
+#### Prepare
+
+**Prepare** runs `study prep` for the study in view.
+
+- Its machine is the one Runs' machine chooser holds. Where none is
+  chosen, as from the Project workspace, it is prep's default machine
+  ([`jobs.md`](jobs.md) § 3, step 2).
+- Its plan is shown first, as every changing action's is, and written on
+  the person's yes.
+- In Runs, it runs for the engine Runs' engine chooser holds, which every
+  stage's action carries too.
+- From the Project workspace's study, the engine that solves is asked
+  first, as the action's one fill. Its choices are the engines that can
+  solve the study (`solvers`, [`models.md`](models.md) § 5.1), and one of
+  them is required, as `study prep`'s `--engine` is. Where only one can,
+  it is taken without asking (§ 8.1).
+- The workflow then shows what prep made ([`workflow.md`](workflow.md)
+  § 7).
+
+#### Saving a part
+
+Saving a part shows its impact before it writes (§ 8.5;
+[`workflow.md`](workflow.md) § 10). The impact is marked on both drawings,
+by its findings' subjects.
 
 ## 3. Source and build
 

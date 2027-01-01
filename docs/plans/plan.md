@@ -397,7 +397,19 @@ has not given yet; such an item is built only after it.
         it as long as it may run by that wall (`jobs.md` § 5.1, rule 4);
       - the sets of a run of sets taking nothing from each other, so the
         run goes past a set short of done to the next one, and no set waits
-        on another (`jobs.md` § 5.6).
+        on another (`jobs.md` § 5.6);
+    - the page's own decisions:
+      - a stage's card having one connector a side at most, where every
+        file it takes or gives meets, and one curve joining two stages,
+        however many files flow between them (`web.md` § 2.2);
+      - a stage's port having no words and no row, so a stage's card holds
+        its words alone (`web.md` § 2.2);
+      - Runs' next step standing after the choosers it acts on
+        (`web.md` § 2.2);
+      - the engine and the job standing in the Runs header alone, no card
+        saying either (`web.md` § 2.2);
+      - the pointer passing over a card or a wire lighting nothing
+        (`web.md` § 2.2).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -530,10 +542,13 @@ has not given yet; such an item is built only after it.
     - A solve's card shows its map line by line: the input as written, each
       line's origin and its outcome.
     - A stage's node carries its program, its check, its log and the
-      monitor's readings, and selecting a stage marks the other stages of
-      its job (`web.md` §§ 2.1, 2.4).
+      monitor's readings, and selecting a stage marks its parts in the
+      flowchart and the other stages of its job (`web.md` §§ 2.1, 2.4).
     - A part selected chooses, in Runs, the first job holding a stage made
       from it (`web.md` § 2.4).
+    - Choosing another engine or machine in Runs keeps the job of the same
+      case where the new choice has one, in place of clearing the job's
+      choice (`web.md` § 2.2).
     - Adding an engine changes no page file and needs no rebuild: each file
       type's short name lies with the file type in `artifacts.toml`, its
       colour by its category (`web.md` § 8.1), served as the page runs;
