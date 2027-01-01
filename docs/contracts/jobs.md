@@ -1361,9 +1361,7 @@ decision 6). Everything else that arranges files is the opener's, in
 Python (§ 4.1).
 
 § 5.1 says what each record a script writes tells: a run's
-`started.json` and `ended.json`, and a job's start and end records. Each
-record's fields are its schema's, which `schema docs` renders into
-[`../formats/jobs.md`](../formats/jobs.md).
+`started.json` and `ended.json`, and a job's start and end records.
 
 #### What it says when it stops
 
@@ -1454,18 +1452,14 @@ in its stage folder.
 #### Block 3 · `started.json`
 
 It writes `started.json`, the run's first record. It is **the run's
-address**, by which femkit asks once whether the run still goes (§ 5.1).
-Beside the address, it records what its job tells it:
+address**, by which femkit asks once whether the run still goes. Beside
+the address, it records what its job tells it, from these variables
+(§ 5.1 says what each field tells):
 
 - the wall, `FEMKIT_WALL_S`, where it is told one (§ 4.2);
 - the number of the job's start it runs in, `FEMKIT_JOB_START_NUMBER`
   (§ 4.2);
-- what the scheduler granted, in femkit's names, `FEMKIT_JOB_*` (§ 4.4),
-  and, where `FEMKIT_JOB_ID` is set, the cluster, its machine's identity
-  (§ 9.1).
-
-Recording, with a scheduler, where the scheduler writes the job's error
-file is not built yet (plan § 4, M4).
+- what the scheduler granted, in femkit's names, `FEMKIT_JOB_*` (§ 4.4).
 
 It then sets `FEMKIT_JOB_STARTED`, the job's start in epoch seconds: the
 one `job.sh` set, or now where none was set. A dry run records nothing.
@@ -1842,17 +1836,9 @@ among them. In order:
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decision 6). `job.sh` writes a start record of the job in its folder,
 `start-NNN.json`, the next number. It is the start's address, by which
-femkit asks whether the start still goes (§ 5.1). Beside the address, it
-records:
-
-- the wall the job runs under, in seconds, where it has one: the one a
-  launch restated (§ 5), else its request's (§ 2). So a host that cannot
-  ask its process reads when it must have ended (§ 5.1, rule 4). Every
-  stage is told the same wall (§ 4, block 9);
-- with a scheduler, the job ID and the cluster, the identity of the run
-  folder's machine (§ 9.1);
-- for a start with `--cold`, that it was, so a reader knows the job runs
-  its finished stages again (§ 5.5).
+femkit asks whether the start still goes. What it records is § 5.1's. The
+wall it records is the one a launch restated (§ 5), else its request's
+(§ 2), and every stage is told the same wall (§ 4, block 9).
 
 It then exports its number, `FEMKIT_JOB_START_NUMBER`, so each run names
 the start it runs in (§ 4, block 3). Prep reads the same record, and its
@@ -1944,9 +1930,7 @@ in its folder. NNN is its start record's number, so the record names the
 start it ends by its name. A later start has no end record until it ends
 itself, so it is never read as ended.
 
-- **It records how `job.sh` ended**: when; the status it exits with, or
-  that of a line of its own that failed under strict mode; and the stop
-  signal that ended it, by its name, or none.
+- **It records how `job.sh` ended** (§ 5.1).
 - **It names no stage.** What this start did with each stage is on the
   job's log, with why. `job.sh` reads whether a stage finished in its
   newest run's `finished.json`; femkit asks the one reader of "finished"
@@ -2260,185 +2244,483 @@ is not asked. It exits 0 where it leaves no stage out and holds none back.
 ## 5. Launching a job
 
 `job launch JOB` launches a job folder: a job is the unit you launch
-(§ 5.3). It asks the job's state table what its launch does there
-(§ 5.5). Where the state allows no launch, it is refused in that state's
-words. Otherwise it starts `job.sh` from the clean start
-([`envs.md`](envs.md) § 5.1), which passes femkit's own variables,
-`FEMKIT_*`, among those `femkit/data/process.toml` declares, in one of
-three ways:
+(§ 5.3). The launch asks the job's state table what its launch does there
+(§ 5.5), and a state that allows none refuses it in its own words.
+Otherwise the launch starts `job.sh` from the clean start
+([`envs.md`](envs.md) § 5.1). The clean start passes femkit's own
+variables, `FEMKIT_*`, among those `femkit/data/process.toml` declares.
+
+#### Where the job goes
+
+A launch starts the job in one of three ways:
 
 - **Here, in the background**, the default. The job runs in a new process
   session, so closing the terminal does not end it. The launch returns once
-  the process exists. It says *started in the background*, and names the
-  folder, the log, and the line that stops the job,
-  `job cancel <its folder>`.
-- **Here, waited on**, with `--foreground`. The job runs in the launch's own
-  process group, so Ctrl-C reaches it. When the process ends, the launch
-  reads each stage's state, says it, and removes its address. It exits 0
-  when every stage that counts toward the job's end finished (§ 1.3,
-  `job_end`; that a stage may not count is not built yet, plan § 4, H).
-  It exits 1 when any did not, or when a state could not be read. This is the earlier tool's rule, so a script that
-  trusts the exit status is told what happened. Stopped at its terminal,
-  the launch waits up to twice the run script's 10 seconds for the job to
-  close. It then reads each stage once, and says how it ended. A job not
-  ended by then keeps the address, for `job list`.
-- **With a scheduler**, by one submission of `submit.sh`, made from inside
-  the job's folder, so the header's relative output names land in it (not
-  built yet, plan § 4, M4). `--foreground` is refused there.
+  the process exists. It says *started in the background*, with the job's
+  ID and its folder.
+- **Here, waited on**, with `--foreground`. The job runs in the launch's
+  own process group, so Ctrl-C reaches it. `--foreground` on a machine with
+  a scheduler is refused (*Its refusals*, row 5). When the process ends, the
+  launch reads each stage's state, says it, and removes the job's address
+  (*A launch waited on*, below).
+- **With a scheduler**, by one submission of `submit.sh` (*With a
+  scheduler*, below).
 
-`--cold` runs every stage and every set of the job anew, finished ones
-included, with the programs prep wrote (§§ 4.2, 5.6): the one way newer
-femkit code reaches a finished stage (§ 3). A plain launch keeps what
-finished. A job every stage of which finished is launched with `--cold`
-alone. `job.sh` takes `--cold` too.
+#### A launch waited on
 
-`--wall` restates the job's wall for this launch alone: the one thing a
-launch may restate (§ 1.2). It reaches the runs as `FEMKIT_WALL_S`, set by
-the launch in `job.sh`'s environment, and with a scheduler it goes with the
-submission too. `job.sh` takes no `--wall`; it keeps an outer
-`FEMKIT_WALL_S` over its request's, and its runs take it (§ 4.2; § 4,
-block 9). `--from RUN` is passed on to `job.sh` (§ 4.2).
+- **Its exit.** A launch waited on exits 0 when every stage that counts
+  toward the job's end finished (§ 1.3, `job_end`). It exits 1 otherwise:
+  a stage that counts did not finish, a state could not be read, or the
+  job had not ended when the launch read it. So a script that trusts the
+  exit status is told what happened
+  ([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+  decision 8). That a stage may not count is not built yet (plan § 4, H):
+  every stage counts.
+- **Stopped at its terminal**, the launch waits for the job to close, up to
+  twice the 10 seconds the run script waits for its monitor's closing
+  lines (§ 4, block 5). It then reads each stage once, and says how it
+  ended.
+- **A job not ended by then** keeps its address, for `job list` (§ 5.4).
+  The launch says the job has not ended yet.
 
-Then it writes the job's address (§ 5.4). The job's own records, its start
-and end records and each run's, are the job's (§§ 4.2, 5.1). The launch
-ends with its next steps: `job status` of the job; for a job in the
-background, the line that stops it; for a launch waited on, once the job
-ended, the job's next line (§ 1.2).
+#### What it passes on
 
-| refusal | kind · code | subject |
-|---|---|---|
-| a state whose table gives its launch no task, in its own words (§ 5.5): a job going; one with nothing to run, without `--cold`; one whose first open stage waits on another job, or is not prepared; one with no open stage, whose every stage that keeps § 5.5's row 4 from holding is held back or blocked | `Refused` · `in-job`; `not-allowed`; `waiting`; `not-prepared`; `held-back` | the job, or the stage said; next: what its state allows |
-| the machine has a scheduler (plan § 4, M4) | `Refused` · `not-built` | the machine |
-| this machine's identity is not the job's machine's | `Refused` · `not-this-machine` | the machine |
-| no job folder there, or a scheduler kind that does not exist | `UsageError` · `no-request`, `no-such-kind` | the folder or the kind |
-| `--from` naming no run of a stage the job takes from | `UsageError` · `from-not-taken` | `--from`; next: `job status` of that stage's folder |
-| `--from` naming a run not `finished`. This is not refused: it is a warning of the launch, `from-unfinished`, naming its state, and the run is taken as named | — | `--from` |
-| a wall mis-spelled (§ 2) | `UsageError` | `--wall` |
-| `--foreground` with a scheduler | `UsageError` · `foreground-scheduler` | the flag |
-| a lock held | `Busy` | the job folder's lock |
+- **`--cold`** runs every stage and every set of the job anew, finished
+  ones included, with the programs prep wrote (§§ 4.2, 5.6). It is the one
+  way newer femkit code reaches a finished stage (§ 3). A plain launch
+  keeps what finished. A job every stage of which finished is launched with
+  `--cold` alone. `job.sh` takes `--cold` too.
+- **`--wall`** restates the job's wall for this launch alone: the one
+  thing a launch may restate (§ 1.2). The launch sets it in `job.sh`'s
+  environment, as `FEMKIT_WALL_S`, and the runs take it. `job.sh` takes no
+  `--wall`: it keeps an outer `FEMKIT_WALL_S` over its request's (§ 4.2;
+  § 4, block 9). With a scheduler, the wall goes with the submission too,
+  not built yet (plan § 4, M4).
+- **`--from RUN`** is passed on to `job.sh` (§ 4.2).
 
-- **Locks.** Prep and `job launch` take each folder's own lock,
-  `job-<the first 16 hexadecimal digits of the SHA-256 of its resolved path>`
-  ([`core.md`](core.md) § 5). `job launch` takes the job folder's lock and
-  each of its stage folders', while it starts the job and writes the
-  address. It ends its hold before the job goes on, and before it waits on
-  the job ([`api.md`](api.md) § 3). `job.sh`, the run scripts and the
-  opener take no lock: a job's stages run one after another, and each record
-  has one writer. `job cancel` takes no lock, as the earlier tool's stop
-  takes none: `cancel.json` has one writer and is written whole.
+#### What it writes, and its next steps
+
+The launch then writes the job's address (§ 5.4). It writes no other
+record: the job's start and end records, and each run's, are its scripts'
+(§§ 4.2, 5.1).
+
+The launch ends with its next steps:
+
+- `job status` of the job;
+- for a job in the background, the line that stops it,
+  `job cancel <its folder>`;
+- for a launch waited on, once the job ended, the job's next line (§ 1.2);
+- for a launch waited on whose job had not ended, `job list`.
+
+#### With a scheduler
+
+Submitting to a scheduler is not built yet (plan § 4, M4), so a launch on
+a machine with a scheduler is refused, `not-built`. Its rules:
+
+- The submission is made from inside the job's folder, so the header's
+  relative output names land in it.
 - A submission the scheduler refuses writes no address, and shows the
   scheduler's answer.
 - A submission that succeeds without a job ID femkit can read writes no
-  address. Its runs read by their files alone. `job status` shows the
+  address. Its runs are read by their files alone. `job status` shows the
   scheduler's answer, so the person can find the job.
 
-### 5.1 Facts
+#### Its refusals
+
+The launch checks these refusals in order:
+
+| # | refusal | kind · code | subject |
+|---|---|---|---|
+| 1 | The wall is mis-spelled (§ 2). | `UsageError` · `invalid-request` | the operation, `job.launch` |
+| 2 | There is no job folder there. | `UsageError` · `no-request` | the folder |
+| 3 | The job's state allows no launch. | `Refused` · `in-job`, `not-allowed`, `waiting`, `not-prepared` or `held-back` | the job folder |
+| 4 | The machine's scheduler kind does not exist. | `UsageError` · `no-such-kind` | the kind |
+| 5 | `--foreground` is given on a machine with a scheduler. | `UsageError` · `foreground-scheduler` | the flag |
+| 6 | The machine has a scheduler. | `Refused` · `not-built` | the job folder |
+| 7 | The job is prepared for another machine than this one. | `Refused` · `not-this-machine` | the job folder |
+| 8 | `--from` names no run of a stage the job takes from. | `UsageError` · `from-not-taken` | `--from` |
+| 9 | A lock is held. | `Busy` · `held` | the lock |
+
+- **Row 1.** It is refused as the request is read, before the job folder
+  is. Its sentence names `--wall` ([`api.md`](api.md) § 4.1).
+- **Row 2.** Its next step is `job list`.
+- **Row 3.** Each state that allows no launch refuses it in its own words
+  (§ 5.5). Its next steps are what that state allows. Its sentence names
+  one of these:
+  - the job, for a state of the job's own;
+  - the stage the job's state is read from, for a state of a stage's
+    table: its first open stage, or its first held-back or blocked stage;
+  - the job and that state, for a state with no refusal of its own
+    ([`core.md`](core.md) § 7).
+
+  The states are these:
+  - a job going, `in-job`;
+  - a job with nothing to run, launched without `--cold`, `not-allowed`;
+  - a job whose first open stage waits on another job, `waiting`, or is
+    not prepared, `not-prepared`;
+  - a job whose first open stage is in a state with no refusal of its own,
+    as when its newest run goes outside any job, `not-allowed`;
+  - a job with no open stage, whose every stage that keeps row 4 of the
+    job's table from holding is held back or blocked, `held-back`.
+- **Row 7.** This machine's identity is not the job's machine's. Where
+  this machine has no record of its own that loads, its next steps write
+  one (§ 9.2).
+- **Row 8.** Its next steps are `job status` of each stage folder the job
+  takes from. A `--from` naming a run that is not `finished` is no
+  refusal: the launch warns, `from-unfinished`, naming the run's state,
+  and the run is taken as named.
+- **Row 9.** The lock is a folder's own, taken as the launch applies
+  (*Locks*, below).
+
+#### Locks
+
+- **Prep and `job launch` take each folder's own lock**,
+  `job-<the first 16 hexadecimal digits of the SHA-256 of its resolved path>`
+  ([`core.md`](core.md) § 5).
+- **`job launch` takes the job folder's lock and each of its stage
+  folders'**, while it starts the job and writes the address. It ends its
+  hold before the job goes on, and before it waits on the job
+  ([`api.md`](api.md) § 3).
+- **`job.sh`, the run scripts and the opener take no lock.** A job's stages
+  run one after another, and each record has one writer.
+- **`job cancel` takes no lock**
+  ([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+  decision 8). `cancel.json` has one writer and is written whole.
+
+### 5.1 The records, and a job going
 
 Each record is one JSON file, written whole by one writer, as the catalogue
-declares it (§ 1.1). The writer the catalogue declares today for each is
-rendered in [`../formats/jobs.md`](../formats/jobs.md).
+declares it (§ 1.1). Each record's fields are its schema's, and
+`schema docs` renders them, with each record's writer and readers, into
+[`../formats/jobs.md`](../formats/jobs.md). This section says what each
+record tells, and the fields this contract's rules read.
 
-| fact | from |
-|---|---|
-| started | `started.json`, written by the run script as the run opens (§ 4, block 3). It is the run's address: `time`, `host`, the run script's process ID, its start time and the kernel's boot ID; the wall it was told, where it has one; with a job, `job_start`, the number of the job's start it runs in (§ 4.2); with a scheduler, the job ID, the cluster and where the job's error file is. It holds each job role of § 7's `job_variables` that the kind declares and the job's variables hold. With `gpus > 0`, it holds `gpu_model`, where the driver names one. It holds the install of the environment the run entered, `install`: its install fingerprint, its lock's SHA-256 and the version its environment's command stated ([`envs.md`](envs.md) § 4.3), or why none was read (§ 4, block 8). `case show` says it for a stage's newest run ([`workflow.md`](workflow.md) § 7) |
-| ended | `ended.json`. It holds `status`: the command's exit status; or the script's own, when it stopped before its end; or `before`'s, when that stopped the command (§ 2). It holds `time`, and `reason`: null when there is none, else a code and its sentence, as `checked.json`'s warnings are, such as the opener's refusals, `prepared-changed` and `shares-changed` (§ 4.1) |
-| checked | `checked.json`, written by the check. It holds `passed`; `reason`, null when passed, else a code and its sentence, as `ended.json`'s is; and `warnings`, each a code and its sentence, a passed run's alone. Its schema is the stage programs' documents' (`documents.py`, `checked`) |
-| before | `before.json`, written by the program the request's `before` names, where it names one (§ 2). It holds `passed`, and `reason`, null when passed, else a code and its sentence. `case show` says it for a run *stopped before the command* (`documents.py`, `before`) |
-| outputs | `outputs.json`, written by the check once it passed. It holds `files`: each output the request lists, with its SHA-256 (`documents.py`, `outputs`). There is none without a check, so a request with outputs and no check is taken from by none |
-| a job's start | `start-NNN.json`, in the job's folder, written by `job.sh` at each start (§ 4.2): when, the host, its process ID, its start time and the boot; the wall it runs under, in seconds, where it has one; whether it was launched with `--cold` (§ 4.2); with a scheduler, the job ID and the cluster. The newest is the job's address |
-| a job's end | `end-NNN.json`, in the job's folder, written once by `job.sh`'s exit trap as that start ends, NNN its start's number (§ 4.2): `time`, `status` and `signal`. A start cut off with no trap has none. Read or not, it says the job ended (below) |
-| a start cut off | its cut-off record, `gone-NNN.json`, in the job's folder, written once by the one reader on the job's own host, for a start whose process it found gone with no end record (rule 3 below): when and where it was found. Read or not, it says the job ended |
-| taken | `shared.json`, written as the run opens, before its command, where its stage takes a file: by the opener (§ 4.1). For each file taken, it holds the stage's folder; the run taken, and whether `--from` named it or which run's record led to it; its file and its SHA-256 there; and its link's name (`documents.py`, `shared`). A program in the run reads it: the observe program reads its solve run's folder from it. `study flow` and `case show` show it in words ([`workflow.md`](workflow.md) § 7) |
-| the monitor's closing record | `[MONITOR] job ended`, in `monitor.log` (§ 4.3): the run's process went, and the monitor saw it |
-| the job's word | **Asked once, written once** (the person's earlier rule). Every reader of a run that reads it live reads it through the opened run folder (§ 1), which reads each run once through the one reader of runs, `jobs/runs.py`: `job status`, `job list`, `job cancel`, a launch, prep, and every reader above the jobs domain that reads a stage's state ([`workflow.md`](workflow.md) § 7). **A job going** has one reader too, the one test of a job going. It reads the job's start record and that start's end or cut-off record first, and asks a process by the same rule only where they leave it open (below). It asks, of the address in a start record, whether the job still goes: a job here by its process (host, process ID, start time, boot ID); a scheduler's job by the scheduler's query, at most once per ten seconds per job. A run found over with no `ended.json` gets the answer written into it, as `gone.json`: when, where it asked, and what it found. That very look writes it, under its stage folder's lock, taken for that write alone. So the run reads `failed` from then on, wherever the folder is copied, and a run started by hand never reads `running` forever. A lock held, or a disk that refuses the write, is said on the run's line, never a crash. A run started on another host is not asked, and reads as its files say. Among them is the start of its job it ran in, which its `started.json` names by its number, in the job folder its `prepared.json` names: its own copy, or, for a run stopped before its opener copied it, its stage folder's (§ 4.1). Once that start has its end record or its cut-off record, read or not, or, started on another host, its wall has passed (rule 4 below), the run is over too. `job.sh` writes its end only once the stage it ran has stopped (§ 4.2), and a start cut off stopped its runs with it. A run of a start past its stated wall reads over with its job, as rule 4 reads the job: one nothing holds to that wall and still writing reads `failed` here all the same, its stage offered to prep again, while its run goes on with its own copies (§ 4.1). On the run's own host, its own process is asked, as above, whatever its job's start says. Nothing is written into such a run from here: this departs from the earlier tool, whose look that finds a job ended writes the answer into each of its runs' records, since a host that cannot ask a run's process writes no word of it, and the job's records already say it for every host. With a scheduler, its own final line in the job's error file (`*** JOB … CANCELLED … DUE TO TIME LIMIT ***`), read by the kind's reader, is the job's word too. A run killed outright still ends by its wall (§ 5.2). The earlier tool writes that answer into its launch record; femkit writes it beside the run's records, so no record is ever written twice |
-| cancel requested | `cancel.json`, holding `time`. `job cancel` writes it into the run going once its signal was sent, or the scheduler accepted the cancel. It gives the words a stopped run's state carries |
+| fact | file | written by |
+|---|---|---|
+| started | `started.json`, in the run | the run script, as the run opens (§ 4, block 3) |
+| ended | `ended.json`, in the run | the run script, at its end or on a stop before it (§ 4, blocks 5 and 13) |
+| checked | `checked.json`, in the run | the check (§ 4, block 12) |
+| before | `before.json`, in the run | the program the request's `before` names (§ 2) |
+| outputs | `outputs.json`, in the run | the check, once it passed |
+| finished | `finished.json`, in the run | the one reader of "finished", at the run's end (§ 5.2) |
+| taken | `shared.json`, in the run | the opener, as the run opens (§ 4.1) |
+| the job's word | `gone.json`, in the run | the first reader on the run's host that finds it over |
+| cancel requested | `cancel.json`, in the run | `job cancel` (§ 5.4) |
+| the monitor's closing record | `[MONITOR] job ended`, in `monitor.log` | the monitor (§ 4.3) |
+| a job's start | `start-NNN.json`, in the job's folder | `job.sh`, at each start (§ 4.2) |
+| a job's end | `end-NNN.json`, in the job's folder | `job.sh`'s exit trap, as that start ends (§ 4.2) |
+| a start cut off | `gone-NNN.json`, in the job's folder | the one test of a job going, on the job's own host (rule 3) |
 
 A run's messages, `messages.jsonl`, are no record of this kind. As
 `run.log` is, they are appended while the run goes, one line at a time, by
-the reporting module alone, and the catalogue declares them as it does the
-log ([`translation.md`](translation.md) § 12.4).
+the reporting module alone. The catalogue declares them as it does the log
+([`translation.md`](translation.md) § 12.4).
 
-The opener writes `shared.json` (§ 4.1), and the run script's
-`started.json` holds the run's address. A job's start and end records and
-its log lie in its own folder (§ 4.2). The one reader of "finished" records
-its answer at the run's end (§ 4, block 13; § 5.2).
+#### `started.json`
 
-**A job going** has one reader, in `jobs/runs.py`, beside the reader of
-one run. It is the one test of a job going, wherever one is asked: a stage
-`in_job` and a job `running` (§ 5.5), prep (§ 1.2), `job cancel` and
-`job list`, and whether a job goes in a folder (§ 5.4). The opened run
-folder asks it once for each job folder in an invocation (§ 1), handing it
-the address the newest launch of that folder wrote, where one did; `job
-list` hands it each address. It reads the job folder's newest start record,
-by its number, and that start's end record or cut-off record (§ 4.2).
+`started.json` is the run's address: its `host`, and the run script's
+process, by its `pid`, its `start` time and the kernel's `boot` ID. Beside
+the address, this contract's rules read these fields:
 
-A job `job launch` started, before its start record is written, is going by
-the address the launch wrote (§ 5.4), as the earlier tool's address file
-says it: until a start record names the process the address names, that
-process is asked on its host, and one launched on another host may go. A
-launch's process gone with no start record of its own leaves the answer to
-its folder's start records. Past that, the first of these that holds gives
-its answer:
+- `time`, when the run started;
+- `wall`, the wall it was told, in seconds, where it has one (§ 5.2,
+  rule 5);
+- `job_start`, with a job, the number of the job's start it runs in
+  (§ 4.2): a run read from another host is over once that start has ended
+  (*The job's word*, below);
+- with a scheduler, `id`, the job ID, and `cluster`, its machine's identity
+  (§ 9.1);
+- `install`, the install of the environment the run entered, or why none
+  was read (§ 4, block 8).
+
+Recording, with a scheduler, where the scheduler writes the job's error
+file is not built yet (plan § 4, M4).
+
+#### `ended.json`
+
+- **`status`** is the command's exit status. Where the script stopped
+  before its end, it is the script's own. Where a step before the command
+  stopped it, it is that step's: the cut's or `before`'s (§ 4, block 11).
+- **`reason`** is none where there is none, else a code and its sentence,
+  as `checked.json`'s is. The opener's refusals, `prepared-changed`,
+  `shares-changed` and `shares-unfinished`, are among its reasons (§ 4.1),
+  and so is the cut's, `cut-failed`.
+- **`time`** is when it ended.
+
+#### `checked.json`, `before.json` and `outputs.json`
+
+Their shapes are the stage programs' documents' (`documents.py`).
+
+- **`checked.json`**, the check's verdict, holds these:
+  - `passed`;
+  - `reason`, none when passed, else a code and its sentence;
+  - `warnings`, each a code and its sentence, a passed run's alone.
+- **`before.json`**, the verdict of the program the request runs before its
+  command, holds `passed` and `reason`, as `checked.json` does. `case show`
+  says it for a run *stopped before the command*.
+- **`outputs.json`** holds `files`: each output the request lists, with its
+  SHA-256. Only a check that passed writes it, so a request with outputs
+  and no check is taken from by none.
+
+#### `finished.json`
+
+`finished.json` is the answer of the one reader of "finished", written in
+a run that finished, at its end. § 5.2 says it, as one of rule 1's two
+named copies.
+
+#### `shared.json` — what a run took
+
+The opener writes `shared.json` as the run opens, before its command,
+where its stage takes a file (§ 4.1). For each file taken, it names these
+(`documents.py`, `shared`):
+
+- the run the file was taken from;
+- whether `--from` named it, or which run's record led to it;
+- the name the file is linked under in the run (§ 2).
+
+Its readers are these:
+
+- The opener of a run that takes through this run reads it (§ 2).
+- The observe program reads its solve run's folder from it.
+- `study flow` and `case show` show it in words
+  ([`workflow.md`](workflow.md) § 7).
+
+#### `cancel.json`
+
+`cancel.json` holds `time`. `job cancel` writes it into a run it stops
+(§ 5.4). It gives the word a stopped run's state carries, *cancelled*
+(§ 5.2).
+
+#### The monitor's closing record
+
+`[MONITOR] job ended`, in `monitor.log`, says that the run's process went,
+and the monitor saw it (§ 4.3). Rule 4 of a run's state reads it (§ 5.2).
+
+#### A job's start, its end, and a start cut off
+
+- **A job's start**, `start-NNN.json`, is the start's address: its `host`,
+  and `job.sh`'s process, by its `pid`, `start` and `boot`. The one test of
+  a job going reads the newest (*A job going — the one test*, below).
+  Beside the address, this contract's rules read these fields:
+  - `time` and `wall`, when it started and the wall it runs under, in
+    seconds, where it has one: a host that cannot ask its process reads
+    from them when it must have ended (rule 4);
+  - `cold`, whether it was launched with `--cold`, so a reader knows the
+    job runs its finished stages again (§ 5.5);
+  - with a scheduler, `id`, the job ID, and `cluster`, the identity of the
+    run folder's machine (§ 9.1).
+- **A job's end**, `end-NNN.json`, NNN its start's number, records how
+  `job.sh` ended: its fields are `JobEnded`'s, on the format page. A start
+  cut off with no trap has none. Read or not, it says the job ended
+  (rule 1).
+- **A start cut off** gets its cut-off record, `gone-NNN.json`, for a start
+  whose process was found gone with no end record (rule 3). It holds when
+  and where it was found gone. Read or not, it says the job ended
+  (rule 1).
+
+#### The job's word
+
+The job's word says whether a run with no `ended.json` is over. It is
+**asked once, and written once**
+([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+decision 7).
+
+- **Who reads it.** Every reader of a run that reads it live reads it
+  through the opened run folder (§ 1). The opened run folder reads each run
+  once, through the one reader of runs, `jobs/runs.py`. Its readers are
+  `job status`, `job list`, `job cancel`, a launch, prep, and every reader
+  above the jobs domain that reads a stage's state
+  ([`workflow.md`](workflow.md) § 7).
+- **A run on this host** is asked by the address its `started.json` holds:
+  its process, by host, process ID, start time and boot ID. Its own process
+  answers, whatever its job's start says.
+- **A run found over** with no `ended.json` gets the answer written into
+  it, as `gone.json`: when, where it asked, and what it found.
+  - The look that finds it over writes it, under its stage folder's lock,
+    taken for that write alone. So the run reads `failed` from then on,
+    wherever the folder is copied, and a run started by hand never reads
+    `running` forever.
+  - A lock held, or a disk that refuses the write, is said on the run's
+    line, never a crash.
+  - The word lies beside the run's records, so no record is ever written
+    twice.
+- **A run started on another host** is not asked, and reads as its files
+  say. Nothing is written into it from here: a host that cannot ask a run's
+  process writes no word of it, and the job's records say it for every
+  host.
+  - Among its files is the start of its job it ran in, which its
+    `started.json` names by its number. That start lies in the job folder
+    its `prepared.json` names: its own copy, or, for a run stopped before
+    its opener copied it, its stage folder's (§ 4.1).
+  - Once that start has its end record or its cut-off record, read or not,
+    or its wall has passed (rule 4, below), the run is over too. `job.sh`
+    writes its end only once the stage it ran has stopped (§ 4.2), and a
+    start cut off stopped its runs with it.
+  - A run of a start past its stated wall reads over with its job, as
+    rule 4 reads the job. One that nothing holds to that wall, and that
+    still writes, reads `failed` here all the same. Its stage is offered to
+    prep again, while its run goes on with its own copies (§ 4.1).
+- **With a scheduler**, the scheduler's own final line in the job's error
+  file (`*** JOB … CANCELLED … DUE TO TIME LIMIT ***`), read by the kind's
+  reader, is the job's word too. It is not built yet (plan § 4, M4).
+
+A run killed outright still ends by its wall (§ 5.2, rule 5;
+[ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 6).
+
+#### A job going — the one test
+
+Whether a job goes has one reader, in `jobs/runs.py`, beside the reader of
+one run: **the one test of a job going**. Every place that asks whether a
+job goes asks it:
+
+- a stage `in_job` and a job `running` (§ 5.5);
+- prep (§ 1.2);
+- `job cancel` and `job list` (§ 5.4);
+- whether a job goes in a folder (§ 5.4).
+
+The opened run folder asks it once for each job folder in an invocation
+(§ 1). It hands the test the address the newest launch of that folder
+wrote, where one did; `job list` hands it each address. The test reads the
+job folder's newest start record, by its number, and that start's end
+record or cut-off record (§ 4.2). It asks a process only where they leave
+the answer open.
+
+**Before its start record.** A job `job launch` started is going by the
+address the launch wrote (§ 5.4), until a start record names the process
+the address names. Until one does, that process is asked on its host, and
+one launched on another host may go. A launch's process gone with no start
+record of its own leaves the answer to its folder's start records.
+
+**Past that, the first of these rules that holds gives the answer:**
 
 1. **The newest start has its end record, or its cut-off record**, read or
    not: the job has ended, and no process is asked. `job.sh` writes the end
-   record at its end; the one reader writes the cut-off record for a start
+   record at its end, and the test writes the cut-off record for a start
    cut off (rule 3). So each says the same on every host that reads the
    folder, and in a copy of the folder anywhere.
-2. **No start record, or the newest does not read**: no job goes.
+2. **No start record, or the newest does not read, or names no process**:
+   no job goes.
 3. **Started on this host**: its process is asked, by the address its start
    record holds: host, process ID, start time and boot ID. The job goes
    while that process lives. A process gone with no end record was cut off
-   (§ 4.2): the reader writes that start's cut-off record once,
+   (§ 4.2). The test then writes that start's cut-off record once,
    `gone-NNN.json`, under the job folder's lock taken for that write alone,
-   with when and where it found it gone, by the same function that writes
+   with when and where it found the process gone. The same function writes
    a run's `gone.json`. A lock held, or a disk that refuses the write, is
    said as for a run's word, naming the file, and the job reads ended in
    that read all the same: never a crash.
 4. **Started on another host**: it cannot be asked from here, and may go
-   until its start plus the wall its start record holds has passed. Until
-   then it holds what a job going holds, said *on HOST: ask there* (§ 5.4),
-   the host its start record names; `job status` says so. Once that moment
-   has passed, the job has ended, on every host: a start killed outright,
-   by a scheduler at its wall or with its node, writes no end of its own
-   (§ 4.2), and no host may ask it again (the person, 2026-12-14, choosing,
-   of the ways such a start could read, the one that ends it with its
-   wall: "go with (a)"). The wall trusted is the one its start record
-   states, as a run's rule 5 trusts a run's (§ 5.2). A scheduler holds a
-   job sent to it to its wall; nothing holds a job started by hand to its
-   wall, one inside an allocation with a longer limit among them, so such
-   a job running past its stated wall reads ended here all the same.
-   Nothing is written of it: the moment is read from the start record each
-   time. A start with no wall may go for as long as its host does not ask.
-   On its own host, its process answers (rule 3), whatever its wall. This
-   departs from the earlier tool, whose prep lets a job it cannot ask hold
-   nothing: here such a job holds what it holds until its stated wall, so
-   a prep or a rename on another node waits for it as long as it may run
-   by that wall.
+   until its start plus the wall its start record holds has passed
+   (*Rule 4, a start on another host*, below).
 
 With a scheduler, a job sent and not ended is asked of the scheduler's
-query in place of its process (plan § 4, M4).
+query in place of its process, at most once per ten seconds per job. It is
+not built yet (plan § 4, M4).
 
-The reader writes one thing: the cut-off record of a start, once, on the
-job's own host (rule 3). Every other record of a job is its script's, and
-its state is never stored (§ 5.5). It opens the end record by its name, there
-or not. So a read rests on it, and the page's check sees it once it is
-written ([`api.md`](api.md) § 2.4). A read that says a job may go by rule 4
-rests on the clock too: it adds the moment that job's wall passes.
+```mermaid
+flowchart TD
+  L{"a launch's address names a process<br/>that no start record names yet?"}
+  L -->|"yes, on another host"| LM["may go"]
+  L -->|"yes, here, and it lives"| LG["goes"]
+  L -->|"no, or here and gone"| R1{"rule 1: the newest start has<br/>its end record or cut-off record?"}
+  R1 -->|yes| E1["ended: no process asked"]
+  R1 -->|no| R2{"rule 2: no start record,<br/>or it does not read, or names no process?"}
+  R2 -->|yes| N2["no job goes"]
+  R2 -->|no| R3{"rule 3: started on this host?"}
+  R3 -->|yes| P{"its process lives?"}
+  P -->|yes| G3["goes"]
+  P -->|no| C3["cut off: gone-NNN.json written once;<br/>ended"]
+  R3 -->|no| R4{"rule 4: its start plus its wall<br/>has passed?"}
+  R4 -->|yes| E4["ended, on every host"]
+  R4 -->|"no, or it has no wall"| MAY["may go: on HOST, ask there"]
+```
+
+#### Rule 4, a start on another host
+
+- **Until its wall has passed**, a start on another host holds what a job
+  going holds, said *on HOST: ask there*, the host its start record names.
+  `job status` says so. Such a job holds what it holds until its stated
+  wall, so a prep or a rename on another node waits for it as long as it
+  may run by that wall.
+- **Once its wall has passed**, the job has ended, on every host. A start
+  killed outright, by a scheduler at its wall or with its node, writes no
+  end of its own (§ 4.2), and no host may ask it again.
+- **The wall trusted is the one its start record states**, as a run's
+  rule 5 trusts a run's (§ 5.2). A scheduler holds a job sent to it to its
+  wall. Nothing holds a job started by hand to its wall, one inside an
+  allocation with a longer limit among them. So such a job running past
+  its stated wall reads ended here all the same.
+- **Nothing is written of it**: the moment is read from the start record
+  each time.
+- **A start with no wall** may go for as long as its host does not ask.
+- **On its own host**, its process answers (rule 3), whatever its wall.
+
+#### What the test writes, and what a read rests on
+
+- **The test writes one thing**: the cut-off record of a start, once, on
+  the job's own host (rule 3). Every other record of a job is its
+  script's, and its state is never stored (§ 5.5).
+- **The test opens the end record by its name**, there or not. So a read
+  rests on it, and the page's check sees it once it is written
+  ([`api.md`](api.md) § 2.4).
+- **A read that says a job may go by rule 4** rests on the clock too: it
+  adds the moment that job's wall passes.
 
 ### 5.2 A run's state — the first rule that matches
 
-The earlier tool's order of evidence is declared as data, in
-`femkit/data/states/run.toml` ([`core.md`](core.md) § 7):
+A run's state is one table, declared as data in
+`femkit/data/states/run.toml` ([`core.md`](core.md) § 7). Its rules weigh
+the evidence in order
+([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+decision 7), and the first rule that holds gives the state:
 
 | # | when | state |
 |---|---|---|
-| 1 | `ended.json` with status 0, and either no check in the run, or `checked.json` passed with `outputs.json` recording exactly the outputs the run's own request lists. A folder it lists is recorded by the files under it, one at least (§ 2) | `finished`, with each warning its check recorded beside it (§ 2) |
-| 2 | `ended.json` with another status, or not reading; `checked.json` failed, or not reading; `outputs.json` missing, not reading, or recording other outputs than the request lists; or `ended.json` with status 0, a check stated, and no `checked.json`: the check stopped before its verdict | `failed`, in words |
-| 3 | the job's word says it is over: `gone.json`, read or not, or the scheduler's line; or, for a run started on another host, the start of its job it ran in has ended (§ 5.1, the job's word) | `failed`: *stopped before its end*, with that word: its job ended, or its job's time limit passed. It says *cancelled* where `cancel.json` is there |
-| 4 | the monitor's closing record | `failed`: *stopped before its end: no exit recorded*. It says *cancelled* where `cancel.json` is there |
-| 5 | started with a wall, and its newest own write older than that wall. Its own writes are its log, the monitor's log and its outputs, never a record femkit writes of it | `failed`: *nothing was written for longer than its time limit* |
-| 6 | otherwise: `started.json`, read or not | `running`, with the moment the run last wrote, never how long ago, so an answer the page holds stays true ([`api.md`](api.md) § 2.4); for a solve, where it is, from its monitor's record (§ 4.3). Read from another machine, it adds *ask on* that machine |
+| 1 | The run ended with status 0, and it states no check, or its check passed and recorded exactly its outputs. | `finished` |
+| 2 | It ended otherwise, or its check failed, stopped before its verdict or recorded other outputs. | `failed` |
+| 3 | The job's word says it is over. | `failed`: *stopped before its end* |
+| 4 | The monitor's closing record is there. | `failed`: *stopped before its end: no exit recorded* |
+| 5 | It was started with a wall, and its newest own write is older than that wall. | `failed`: *stopped before its end: nothing was written for longer than its time limit* |
+| 6 | Otherwise, its `started.json` read or not. | `running` |
+
+- **Rule 1.** `ended.json` has status 0, and either there is no check in
+  the run, or `checked.json` passed with `outputs.json` recording exactly
+  the outputs the run's own request lists. A folder it lists is recorded
+  by the files under it, one at least (§ 2). For a run of sets, the
+  outputs are each set's, below the set's folder (§ 5.6). The state
+  carries each warning its check recorded beside it (§ 2).
+- **Rule 2.** It holds where any of these holds:
+  - `ended.json` has another status, or does not read;
+  - `checked.json` failed, or does not read;
+  - `ended.json` has status 0, a check is stated, `checked.json` passed,
+    and `outputs.json` is missing, does not read, or records other outputs
+    than the request lists;
+  - `ended.json` has status 0, a check is stated, and there is no
+    `checked.json`: the check stopped before its verdict.
+
+  Its words say which held, with its evidence.
+- **Rule 3.** The job's word (§ 5.1) is `gone.json`, read or not. For a
+  run started on another host, it is the start of its job it ran in having
+  ended. The scheduler's line is the job's word too, not built yet (plan
+  § 4, M4). The state's words add the word: what `gone.json` found, *its
+  job ended*, or *its job's time limit passed*.
+- **Rule 5.** A run's own writes are the files the catalogue marks `own`
+  (§ 1.1):
+  - its logs and its messages;
+  - its outputs;
+  - the records it writes, `shared.json` alone left out.
+
+  A record another writes of it, `gone.json` or `cancel.json`, is never
+  one. Reading the run's outputs among its own writes is not built yet
+  (plan § 4, J): the reader of one run looks only at the files the
+  catalogue names by name.
+- **Rules 3 to 5** add *cancelled* where `cancel.json` is there.
+- **Rule 6.** Its words give the moment the run last wrote, never how long
+  ago, so an answer the page holds stays true
+  ([`api.md`](api.md) § 2.4). For a solve, they say where it is, from its
+  monitor's record (§ 4.3). Read from another machine, they add
+  *started on HOST: ask on that machine*.
 
 A run is made once, by its own script, and ends once. Once `finished` or
 `failed`, it stays so: its job launched again makes a new run (§ 5.3).
@@ -2452,214 +2734,312 @@ stateDiagram-v2
     failed --> [*]
 ```
 
-**"Finished" has one home**: rule 1 of `run.toml`. **One reader** of it,
-`programs/stages/finished.py`, says whether a run finished. It codes the
-rule once, in a function over a run's records as already read: the opened
-run folder asks it, having read each record once (§ 1). Beside it, a
-function reads a run's files and asks the first: the opener and a run's
-end ask that one, since a run carries it. Whether a stage's newest run
-finished is asked of this reader, and of nothing else. No code compares a
-state by its name as text ([`core.md`](core.md) § 7). Rule 1 has two named
-copies, each of a kind [`framework.md`](framework.md) § 5 allows:
+#### The one reader of "finished"
 
-- **The reader codes rule 1 itself**, with the standard library alone, and
-  travels in femkit's zip (§ 1.1), so it runs on its own in any
-  environment. This is a copy of the third kind, what runs on its own. A
-  basic test holds the reader's answers to `run.toml`'s rule 1 over the
-  same fixtures, as a test holds the install script's judge to its table
-  ([`core.md`](core.md) § 7, `control.toml`).
-- **`finished.json` is a snapshot, frozen by rule.** At a run's end the
-  reader records its answer in the run, `finished.json`, with the time
-  (§ 4, block 13). `job.sh` reads it, since it enters no environment and
-  runs no Python (§ 4.2). The facts of rule 1 never change once a run
-  ended, so it never goes stale. The same test holds it. It is the one
-  state's answer femkit stores ([`core.md`](core.md) § 7).
+**"Finished" has one home**: rule 1 of `run.toml`. **One reader** of it,
+`programs/stages/finished.py`, says whether a run finished.
+
+- It codes the rule once, in a function over a run's records as they were
+  read. The opened run folder asks it, having read each record once (§ 1).
+- Beside it, a function reads a run's files and asks the first. The opener
+  and a run's end ask that one, since a run carries it.
+- Whether a stage's newest run finished is asked of this reader, and of
+  nothing else. No code compares a state by its name as text
+  ([`core.md`](core.md) § 7).
+
+Rule 1 has two named copies. Each is of a kind
+[`framework.md`](framework.md) § 5 allows, and § 5 there names each with
+its reason and its check:
+
+- **The reader codes rule 1 itself**, and travels in femkit's zip (§ 1.1).
+  It imports the standard library and two of the zip's own modules,
+  `documents` and `clock`, so it runs on its own in any environment. It is
+  a copy of the third kind, what runs on its own.
+- **`finished.json` is a snapshot, frozen by rule.** At a run's end, the
+  reader records its answer in the run, with the time (§ 4, block 13).
+  `job.sh` reads it (§ 4.2). It is the one state's answer femkit stores
+  ([`core.md`](core.md) § 7).
+
+#### What a person reads beside it
 
 What a person reads beside a run's state is its words. *stopped before its
-end* is the catalogue's `[stops].before-end` (§ 4). The rest is still said
-by the one reader of runs' code: which rule of `failed` held, and its
+end* is the catalogue's `[stops].before-end` (§ 4). The rest is said by
+the code of the one reader of runs: which rule of `failed` held, and its
 evidence. Two things are not built yet: a rule's own words in the table,
 and observing that returns the rule that held ([`core.md`](core.md) § 7;
 plan § 4, J).
 
-Silence is not death: a run whose log has not grown is `running` until a
-rule above says otherwise. A run is made by its own script, so a stage a
-job has not reached has no run of that start: it reads its own state
+#### Silence is not death
+
+A run whose log has not grown is `running` until a rule above says
+otherwise. A run is made by its own script, so a stage a job has not
+reached has no run of that start. Such a stage reads its own state
 (§ 5.5), never *failed*.
 
-Rules 5 and 6 rest on the clock, and on the times of a run's own files,
-which the reader of one run looks at without opening them. So it adds each
-such file to what the read rests on, with its time as it read it, and the
-moment rule 5 would hold ([`api.md`](api.md) § 2.4). Rule 6's words say the
-moment the run last wrote, so they add none of those; where they say where a
-solve is, they add its monitor's record. Rule 3, for a run read from
-another host, rests on its job's records too, each opened by its name, and,
-for a start on another host, on the moment its wall passes, which it adds.
+#### What a read of a run rests on
+
+- **Rules 5 and 6** rest on the clock, and on the times of a run's own
+  files, which the reader of one run looks at without opening them. So it
+  adds each such file to what the read rests on, with its time as it read
+  it, and the moment rule 5 would hold ([`api.md`](api.md) § 2.4).
+- **Rule 6's words** say the moment the run last wrote, so they add none of
+  those. Where they say where a solve is, they add its monitor's record.
+- **Rule 3**, for a run read from another host, rests on its job's records
+  too, each opened by its name. For a start on another host, it rests on
+  the moment its wall passes, which it adds.
 
 ### 5.3 Launching a job again
 
-**A job is the unit you launch.** A stage is run again by launching its job
-again: its finished stages are kept, and the rest run, each in a new run
-(§ 4.2). This is how the earlier tool launches a group again whole. A job
-that stopped at its wall, failed or was cancelled is continued so, as is a
-job whose stage waited on another job's input that has since finished.
-There is no launch of a stage by itself, and no scheduler header for a
-stage.
+**A job is the unit you launch**
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 6). A stage is run again by launching its job again: its finished
+stages are kept, and the rest run, each in a new run (§ 4.2).
 
-A stage that finished runs again only once what it is made from changed,
-which makes it a new stage, in a new folder
-([`workflow.md`](workflow.md) § 4), or when its job is launched with
-`--cold`, which runs it again in a new run of its folder (§ 5). Each launch
-of the job keeps its start and end records and its log beside the earlier
-ones.
+- A job that stopped at its wall, failed or was cancelled is continued so.
+- So is a job whose stage waited on another job's input that has since
+  finished.
+- There is no launch of a stage by itself, and no scheduler header for a
+  stage.
+
+A stage that finished runs again in two ways alone:
+
+- once what it is made from changed, which makes it a new stage, in a new
+  folder ([`workflow.md`](workflow.md) § 4);
+- when its job is launched with `--cold`, which runs it again in a new run
+  of its folder (§ 5).
+
+Each launch of the job keeps its start and end records and its log beside
+the earlier ones.
 
 ### 5.4 The jobs launched from this machine — `job list`, `job cancel`
 
-Every launch leaves an **address**, the way a server leaves its pidfile
-([`web.md`](web.md) § 4). The address is one file per job, in femkit's
-state directory, `<state>/jobs/` ([`config.md`](config.md) § 2). It is
-written the moment the job goes, once its process exists. It holds only
-where to ask whether the job still goes, never a state and never a run:
+#### A job's address
 
-- its `id`, `<host>-<pid>`;
-- how it went: in the background, or waited on;
-- the host;
-- its process: the process ID, its start time and the boot;
-- the job's folder;
-- when it went.
+Every launch leaves an **address**, the way a server leaves its pidfile
+([`web.md`](web.md) § 4;
+[ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
+decision 8). The address is one file per job, `<state>/jobs/<id>.json`, in
+femkit's state directory ([`config.md`](config.md) § 2). It is written the
+moment the job goes, once its process exists. It holds only where to ask
+whether the job still goes, the host and the job's process, with how the
+job went, in the background or waited on; never a state and never a run.
+Its fields are `JobAddress`'s, on [`../formats/jobs.md`](../formats/jobs.md).
 
 A scheduler's job, its address written once the scheduler gives its ID and
 holding that ID with its cluster, is not built yet (plan § 4, M4).
 
-**A job's runs are read from its folders**: its start and end records, and
-each stage's runs. **A job's state comes from its stages' states and its
-own newest start, with that start's end record** (§ 5.5). So a job reads
-the same whether `job launch` started it or `bash job.sh` did. A job
-started by hand has no address, and is read by `job status` of its folder
-(§ 4.4).
+#### A job is read from its folders
 
-- **Under a folder.** The jobs domain answers two questions about a folder
-  that holds run folders, such as a project or a demo. One function answers
-  each.
-  - Whether a job still goes in it, started by `job launch` or by hand:
-    each job folder under it, read by the one test of a job going (§ 5.1).
-    A job whose
-    newest start has its end record holds nothing, on any host. This is
-    the one containment test. A project folder's
-    `in_job` ([`projects.md`](projects.md) § 7), a rename and a save's
-    impact read it. The job folders are found by the layout's job form, in
-    the folder's `runs/` and in each old copy under `replaced/`, which the
-    layout declares holds the run folders as they stood
-    ([`projects.md`](projects.md) § 4). The form is followed down to each
-    job folder under a `jobs/`, whatever study it names: so a job of a
-    study since renamed or removed is found too. Nothing else of the folder
-    is listed.
-  - When that folder moves: `jobs.addresses.moved(folder, to, forget)`,
-    `to` where the folder now lies. It reads whether each job ended there,
-    and rewrites the folder of each ended job's address that lies under it
-    to its new place. For a folder moved to the trash, `to` its trash entry,
-    it forgets the address instead. It answers the jobs it relocated or
-    forgot, which the move's outcome names, and no other. Each move's plan
-    names this step.
+A job's runs are read from its folders: its start, end and cut-off
+records, and each stage's runs. A job's state comes from its stages'
+states and its own newest start, with that start's end record or cut-off
+record (§ 5.5). So a job reads the same
+whether `job launch` started it or `bash job.sh` did. A job started by hand
+has no address, and is read by `job status` of its folder (§ 4.4).
 
-  A job started on another host, whose newest start has no end record,
-  cannot be asked from here whether it still goes: its start record names
-  that host. That happens with a home on a file system every login node
-  shares ([`config.md`](config.md) § 2). Such a job holds the folder,
-  *on HOST: ask there*, until its wall has passed (§ 5.1, rule 4). It may
-  still go, or may have been cut off with no end (§ 4.2). While it may go,
-  its address is never relocated or forgotten here, as `job list` never
-  removes it. Once its start has its end record, or its cut-off record
-  written on its own host, or its wall has passed, the job has ended, and
-  reads so here as there.
-- **`job list`** shows every address: its ID, how and when it went, its
-  folder, the job's state, and each of its stages with its state. Whether
-  each job still goes, it asks the one test of a job going, handed the
-  address (§ 5.1): so a job launched whose start record is not written yet
-  goes by its address. It reads each job through the opened run folder of
-  its folder (§ 1), which reads each run's state through the one reader of
-  runs and writes the job's word for a run found over (§ 5.1). Each job
-  comes with its `job status` line.
-  - While a job left in the background goes, it shows the job's
-    `job cancel <its folder>` line, its state's own (§ 5.5). A job waited
-    on is stopped at its terminal, and the list says so, with no cancel
-    line.
-  - A job that has ended is shown once, with how each stage ended, and the
-    job's next line (§ 1.2). Then the job's address is removed. This is the
-    one other write a read makes ([`api.md`](api.md) § 2).
-  - A job launched on another host is read by the same test. Where its
-    newest start has its end record or its cut-off record, or its wall has
-    passed (§ 5.1, rule 4), the job has ended: it is shown once, and its
-    address removed, as here. Otherwise it
-    is said so, *on HOST: run job list there*, and it is never removed or
-    signalled here.
-  - An address that does not read is said, with its path, and kept.
-- **`job cancel JOB`** names a job folder, and stops the job its newest
-  start record names (§ 5.1), whether `job launch` or a person started it.
-  It is the line a launch prints beside a job it left in the background,
-  and the line `job.sh` prints (§ 4.2). It shows what it will stop, and
-  asks. `--yes` answers in advance.
-  - A job here is first checked to be the process its start record names
-    (host, process ID, start time). `SIGTERM` then goes once to its process
-    group, through the core's one signal for a run launched earlier
-    ([`core.md`](core.md) § 8). The run script's handler logs it, and
-    `mpirun` stops its ranks. The job's process group holds its stages'
-    runs.
-  - For a scheduler's job, it uses its kind's cancel (plan § 4, M4).
-  - It writes `cancel.json` into the job's run that has not ended. The run
-    reads `failed`, *cancelled*, once the job's word or the monitor's
-    closing record says it is over. The stages the job never reached read
-    their own state (§ 5.5), never *failed*.
-  - A job `job launch --foreground` waits on is stopped at its terminal,
-    with Ctrl-C, and `job cancel` says so: its address says it is waited
-    on.
+#### Under a folder
 
-| refusal | kind · code | subject |
-|---|---|---|
-| no job folder there | `UsageError` · `no-request` | the folder; next: `job list` |
-| a job whose state does not offer `job cancel` (§ 5.5): one not going. One whose newest start has its end record is among them, wherever it was started. A refusal row of its state's table answers a launch alone (core.md § 7) | `Refused` · `not-allowed`, in its state's words | the job |
-| a job started on another host whose newest start has no end record, its wall not passed (§ 5.1, rule 4) | `Refused` · `other-host` | the host |
-| a job waited on | `Refused` · `waited-on` | the job: stop it at its terminal |
-| the process is not the one its start record names | `Refused` · `not-the-job` | the job; next: `job status` of its folder |
-| its newest start record does not read | `Refused` · `unreadable` | the file |
+The jobs domain answers two questions about a folder that holds run
+folders, such as a project or a demo. One function answers each.
+
+- **Whether a job still goes in it**, started by `job launch` or by hand.
+  Each job folder under it is read by the one test of a job going (§ 5.1).
+  A job whose newest start has its end record holds nothing, on any host.
+  This is the one containment test. A project folder's `in_job`
+  ([`projects.md`](projects.md) § 7), a rename and a save's impact read it.
+  - The job folders are found by the layout's job form, in the folder's
+    `runs/` and in each old copy under `replaced/`, which the layout
+    declares holds the run folders as they stood
+    ([`projects.md`](projects.md) § 4).
+  - The form is followed down to each job folder under a `jobs/`, whatever
+    study it names, so a job of a study since renamed or removed is found
+    too. Nothing else of the folder is listed.
+- **When that folder moves**: `jobs.addresses.moved(folder, to, forget)`,
+  `to` where the folder now lies. It reads whether each job ended there,
+  and rewrites the folder of each ended job's address that lies under it to
+  its new place. For a folder moved to the trash, `to` its trash entry, it
+  forgets the address instead. It answers the jobs it relocated or forgot,
+  which the move's outcome names, and no other. Each move's plan names this
+  step.
+
+A job started on another host, whose newest start has neither its end
+record nor its cut-off record, holds the folder until its wall has passed
+(§ 5.1, rule 4). That happens with a home on a file system every login node
+shares ([`config.md`](config.md) § 2). While it may go, its address is
+never relocated or forgotten here, as `job list` never removes it.
+
+#### `job list`
+
+`job list` shows every address, with these:
+
+- its ID, how it went and when;
+- its folder;
+- the job's state;
+- each of its stages, with its state.
+
+It reads each job so:
+
+- It asks the one test of a job going whether each job still goes, handed
+  the address (§ 5.1). So a job launched whose start record is not written
+  yet goes by its address.
+- It reads each job through the opened run folder of its folder (§ 1),
+  which reads each run's state through the one reader of runs and writes
+  the job's word for a run found over (§ 5.1).
+- Each job comes with its `job status` line.
+
+What it says of each job depends on how the job stands:
+
+- **A job going, left in the background**, comes with its
+  `job cancel <its folder>` line, its state's own (§ 5.5).
+- **A job going, waited on**, is stopped at its terminal. The list says it
+  is waited on, with no cancel line.
+- **A job that has ended** is shown once, with how each stage ended, and
+  the job's next line (§ 1.2). Then the job's address is removed. This is
+  the one other write a read makes ([`api.md`](api.md) § 2).
+- **A job launched on another host** is read by the same test. Where it has
+  ended by rule 1 or rule 4 (§ 5.1), it is shown once, and its address
+  removed, as here. Otherwise it is said so, *on HOST: run job list there*,
+  and it is never removed or signalled here.
+- **An address that does not read** is said, with its path, and kept.
+
+#### `job cancel`
+
+`job cancel JOB` names a job folder, and stops the job its newest start
+record names (§ 5.1), whether `job launch` or a person started it. Before
+that record is written, it stops the process the launch's address names.
+It is the line a launch prints beside a job it left in the background, and
+the line `job.sh` prints (§ 4.2). It shows what it will stop, and asks;
+`--yes` answers in advance. It takes no lock (§ 5, *Locks*).
+
+- **A job here** is first checked to be the process its start record names
+  (host, process ID, start time). `SIGTERM` then goes once to its process
+  group, through the core's one signal for a run launched earlier
+  ([`core.md`](core.md) § 8). The run script's handler logs it, and
+  `mpirun` stops its ranks. The job's process group holds its stages' runs.
+- **A scheduler's job** is stopped by its kind's cancel, and `cancel.json`
+  written once the scheduler accepted it. It is not built yet (plan § 4,
+  M4).
+- **What it writes.** Once its signal was sent, it writes `cancel.json`
+  into each run of the job's stages that goes and has not ended. The run
+  reads `failed`, *cancelled*, once the job's word or the monitor's closing
+  record says it is over (§ 5.2). The stages the job never reached read
+  their own state (§ 5.5), never *failed*.
+- **A job waited on**, which `job launch --foreground` started, is stopped
+  at its terminal, with Ctrl-C. `job cancel` refuses it, since its address
+  says it is waited on.
+
+It checks these refusals in order:
+
+| # | refusal | kind · code | subject |
+|---|---|---|---|
+| 1 | There is no job folder there. | `UsageError` · `no-request` | the folder |
+| 2 | Its newest start record does not read. | `Refused` · `unreadable` | the file |
+| 3 | The job was started on another host, and may still go. | `Refused` · `other-host` | the host |
+| 4 | The job does not go. | `Refused` · `not-allowed` | the job folder |
+| 5 | The job is waited on. | `Refused` · `waited-on` | the job folder |
+| 6 | The process is not the one its start record names. | `Refused` · `not-the-job` | the job folder |
+
+- **Row 1.** Its next step is `job list`.
+- **Row 3.** Its newest start has neither its end record nor its cut-off
+  record, and its wall has not passed (§ 5.1, rule 4). Its sentence says
+  to cancel it there.
+- **Row 4.** A job not going is one whose state does not offer
+  `job cancel` (§ 5.5), and it is refused in its state's words. One whose
+  newest start has its end record or its cut-off record is among them,
+  wherever it was started, and so is one started on another host whose
+  wall has passed. A refusal row of a state's table answers a launch alone
+  ([`core.md`](core.md) § 7), so this refusal is `not-allowed`.
+- **Row 5.** Its sentence says to stop it at its terminal, with Ctrl-C.
+- **Row 6.** Its sentence says that job has ended. Its next step is
+  `job status` of its folder.
 
 ### 5.5 A stage's state, and a job's
 
 A stage's state and a job's are each one table, declared as data in
 `femkit/data/states/` ([`core.md`](core.md) § 7): `states/stage.toml` and
-`states/job.toml`. Each is read over its subject's facts, gathered once by
-the opened run folder (§ 1). The first rule that holds gives the state.
-The opened run folder holds it for the invocation: a later stage of the
-job, the job's own state and every view read the state held, and never
-observe it again. Each is seen in the one shape every view gives, by its
-address ([`core.md`](core.md) § 7). `study prep`, `job launch`,
-`job status`, `job list`, `job cancel` and every reader above the jobs
-domain read these tables, and no code decides by a state's name. `job.sh`
-reads none of them: it asks only whether a run finished (§ 4.2), which the
-tables read the same way (§ 5.2).
+`states/job.toml`.
 
-**A stage**, `states/stage.toml`. Its own states come first. Past them, **a
-stage's state is its newest run's** (`past = "run"`, § 5.2), with that
-state's words and actions. Its facts are gathered by the one gatherer, from
-the run folder itself (§ 1): its machine, from the folder's path; whether a
-job going holds it, the job its `prepared.json` names, asked of the one
-test of a job going (§ 5.1); its engine, from its `stage.json`; the study's
-held-back record ([`workflow.md`](workflow.md) § 6); the newest run of each
-stage it takes from, as held; its folder and its `prepared.json`; and its
-newest run, with that run's copy of `prepared.json`. A stage that prep has
-not written yet is gathered from the stage as the design layer derives it
-(§ 1).
+- **Read once.** Each is read over its subject's facts, gathered once by
+  the opened run folder (§ 1). The first rule that holds gives the state.
+- **Held for the invocation.** The opened run folder holds each state: a
+  later stage of the job, the job's own state and every view read the state
+  held, and never observe it again.
+- **One shape.** Each is seen in the one shape every view gives, by its
+  address ([`core.md`](core.md) § 7).
+- **Its readers.** `study prep`, `job launch`, `job status`, `job list`,
+  `job cancel` and every reader above the jobs domain read these tables,
+  and no code decides by a state's name.
+- **Not `job.sh`.** `job.sh` reads none of them. It asks only whether a run
+  finished (§ 4.2), which the tables read the same way (§ 5.2).
 
-| # | when | state | allows — each its next step | `study prep` | its block shows |
-|---|---|---|---|---|---|
-| 1 | the study's held-back record names it; at prep, prep holds it back: the engine prep was asked for cannot take it ([`workflow.md`](workflow.md) § 6). It comes first: a held-back stage never runs, so no job going runs it, though its job lists it | `held_back` — *held back at prep: its engine cannot take it* | its own (below): for a line its engine cannot take, the study's prep, its engine asked among the other engines that can solve it; `study match STUDY --engine ENGINE` and a customization once built | `hold` | *needs attention* |
-| 2 | a stage it takes from is held back or blocked. It never runs in this engine while so: `job.sh` leaves out every stage that takes from a held-back one, directly or through another (§ 4.2), so no job going runs it either | `blocked` — *a stage it takes from is held back or blocked* | what the held-back stage it is blocked by allows (`[next_from.blocked]`) | `write`, `prepare` | *needs attention* |
-| 3 | a job still going holds it, its newest run did not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started its run: its job goes, by the one test of a job going (§ 5.1), or a scheduler holds its job queued. A finished stage is kept (§ 4.2), never held | `in_job` — *in a job going: it runs when the job reaches it* | `job cancel <job folder>` | `leave` | *waiting* |
-| 4 | a stage it takes from, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
-| 5 | it has no folder, or no `prepared.json` that reads | `to_prep` | `study prep` | `write`, `prepare` | *needs update* |
-| 6 | prepared, with no run | `not_run` — *prepared, not run* | its job's: what the job's own state allows (`job.toml`), so a stage never offers a launch its job refuses | `prepare` | *needs update* |
-| 7 | its newest run finished, and its folder's `prepared.json` records another SHA-256 of femkit's zip, or of its run script, than that run's copy of it: prep refreshed its programs since (§ 3) | `refreshed` — *finished; femkit's newer programs run once its job is launched with `--cold`* | `job launch --cold <its job>` | `use`, `refresh` | *up to date* |
-| — | otherwise | its newest run's (§ 5.2) | the run's | `finished`: `use`, `refresh`; `failed`: `prepare`; `running`: `leave` | the run's |
+#### A stage
+
+A stage's table is `states/stage.toml`. Its own states come first. Past
+them, **a stage's state is its newest run's** (`past = "run"`, § 5.2),
+with that state's words and actions.
+
+Its facts are gathered by the one gatherer (§ 1), which says where it
+reads a stage's machine, its job and its engine, and how it gathers a stage
+prep has not written yet. Beside those three, it reads these:
+
+- whether a job going holds it: its job, asked of the one test of a job
+  going (§ 5.1);
+- the study's held-back record ([`workflow.md`](workflow.md) § 6);
+- the newest run of each stage it takes from, as held;
+- its folder and its `prepared.json`;
+- its newest run, with that run's copy of `prepared.json`.
+
+The table's rows follow, the first that holds giving the state:
+
+| # | when | state | its words | allows | `study prep` | its block shows |
+|---|---|---|---|---|---|---|
+| 1 | The study's held-back record names it, or prep holds it back. | `held_back` | *held back at prep: its engine cannot take it* | its own steps (below) | `hold` | *needs attention* |
+| 2 | A stage it takes from is held back or blocked. | `blocked` | *a stage it takes from is held back or blocked* | the steps of the held-back stage it is blocked by | `write`, `prepare` | *needs attention* |
+| 3 | A job going holds it, and has not started its run. | `in_job` | *in a job going: it runs when the job reaches it* | `job cancel <job folder>` | `leave` | *waiting* |
+| 4 | A stage it takes from, in another job, has no finished newest run. | `waiting` | *a stage it takes from, in another job, has no finished newest run* | the steps of that stage | `write`, `prepare` | *waiting* |
+| 5 | It has no folder, or no `prepared.json` that reads. | `to_prep` | *not prepared yet for this machine* | `study prep` | `write`, `prepare` | *needs update* |
+| 6 | It is prepared, with no run. | `not_run` | *prepared, not run* | its job's steps | `prepare` | *needs update* |
+| 7 | Its newest run finished, and prep refreshed its programs since. | `refreshed` | *finished; femkit's newer programs run once its job is launched with --cold* | `job launch --cold <its job>` | `use`, `refresh` | *up to date* |
+| — | Otherwise. | its newest run's (§ 5.2) | the run's | the run's | by the run's state (below) | the run's |
+
+- **Row 1, `held_back`.** At prep, prep holds it back where the engine
+  prep was asked for cannot take it ([`workflow.md`](workflow.md) § 6). It
+  comes first: a held-back stage never runs, so no job going runs it,
+  though its job lists it. Its steps are below (*A held-back stage's next
+  steps*).
+- **Row 2, `blocked`.** It never runs in this engine while so: `job.sh`
+  leaves out every stage that takes from a held-back one, directly or
+  through another (§ 4.2), so no job going runs it either. Its next steps
+  are those of the held-back stage it is blocked by, through any blocked
+  stage between them (`[next_from.blocked]`). So a read and an observe
+  stage that take from a held-back solve read `blocked`, *needs
+  attention*, and offer the held-back solve's steps.
+- **Row 3, `in_job`.** It holds where all of these hold:
+  - its job goes, by the one test of a job going (§ 5.1);
+  - its newest run did not finish, or the job was launched `--cold`, which
+    runs it again (§ 4.2);
+  - its newest run, where it has one, started before the job's newest
+    start.
+
+  A finished stage is kept (§ 4.2), never held. A scheduler holding its
+  job queued holds it too, which is not built yet (plan § 4, M4).
+- **Row 4, `waiting`.** Its next steps are those of the first stage of
+  another job it takes from that has not finished (`[next_from.waiting]`).
+- **Row 6, `not_run`.** Its next steps are its job's: what the job's own
+  state allows (`job.toml`), so a stage never offers a launch its job
+  refuses. They are those of its job's first open stage before it
+  (`[next_from.not_run]`). Where it is that first open stage, its own step
+  stands, its job's launch.
+- **Row 7, `refreshed`.** Its folder's `prepared.json` records another
+  SHA-256 of femkit's zip, or of its run script, than its newest run's copy
+  of it: prep refreshed its programs since (§ 3).
+- **Past the rows**, prep's task follows the run's state: `finished`,
+  `use` and `refresh`; `failed`, `prepare`; `running`, `leave`.
+
+A stage a killed job never reached reads its own state: `not_run` where it
+has no run, never *failed*.
+
+#### What `study prep` does to a stage
 
 What `study prep` does to a stage is the table's `[tasks]`, each with its
 own sentence, which prep's plan and outcome say:
@@ -2678,31 +3058,33 @@ own sentence, which prep's plan and outcome say:
   study is written all the same, those that take from it among them, which
   read `blocked`.
 
-Where the table gives prep no task, prep refuses in the state's words.
+Every state, a stage's own and each of its newest run's, gives prep a task,
+so no stage's state refuses prep ([`workflow.md`](workflow.md) § 7).
 
-A stage a killed job never reached reads its own state: `not_run` where it
-has no run, never *failed*. A blocked stage's next steps are those of the
-held-back stage it is blocked by, through any blocked stage between them.
-A waiting stage's are those of the
-first stage of another job it takes from that has not finished. So a read
-and an observe stage that take from a held-back solve read `blocked`,
-*needs attention*, and offer the held-back solve's steps. A held-back stage's next steps are its row's
-actions in `stage.toml`, their one statement: prep's warning that holds it
-back, its record and every other text point here
-([`workflow.md`](workflow.md) § 6; [`models.md`](models.md) § 7). It
-offers only steps that exist. For a line its engine cannot take, that is
-the study's prep, its engine asked of the person among the other engines
-that can solve the study (`fills`, [`core.md`](core.md) § 7), where one
-can, with the line and its row's reason said, and where none can, the
-line and its reason alone: no step. An engine can solve it here where it is one of
-the study's `solvers` ([`models.md`](models.md) § 5.1) and its map takes
-every line of the stage's case: the match of the case in that engine holds
-nothing back. That match reads the maps alone, and runs no engine's
-`write`. Prep finds those engines and keeps them in the held-back record,
-which every reader reads.
-`study match` joins them with plan § 4, T, slice 5, and a customization
-with M8. The values in each action, such as `STUDY` and `ENGINE`, come from
-the stage itself, through the table's binding to femkit's code
+#### A held-back stage's next steps
+
+A held-back stage's next steps are its row's actions in `stage.toml`,
+their one statement. Prep's warning that holds it back, its record and
+every other text point here ([`workflow.md`](workflow.md) § 6;
+[`models.md`](models.md) § 7). It offers only steps that exist.
+
+- **For a line its engine cannot take**, its step is the study's prep, its
+  engine asked of the person among the other engines that can solve the
+  study (`fills`, [`core.md`](core.md) § 7). The line and its row's reason
+  are said with it.
+- **Where no engine can**, the line and its reason are said alone, with no
+  step.
+- **An engine can solve it here** where it is one of the study's `solvers`
+  ([`models.md`](models.md) § 5.1) and its map takes every line of the
+  stage's case: the match of the case in that engine holds nothing back.
+  That match reads the maps alone, and runs no engine's `write`. Prep finds
+  those engines and keeps them in the held-back record, which every reader
+  reads.
+- **`study match STUDY --engine ENGINE` and a customization** join these
+  steps. Neither is built yet (plan § 4, T, slice 5; M8).
+
+The values in each action, such as `STUDY` and `ENGINE`, come from the
+stage itself, through the table's binding to femkit's code
 ([`core.md`](core.md) § 7). Each name is checked when the table loads.
 
 A mistake in the person's own files is never held back. A part with an
@@ -2711,9 +3093,11 @@ error refuses prep, `has-findings`, and no stage is written
 translators reaches is such a mistake, the same in every engine
 ([`workflow.md`](workflow.md) § 2.4).
 
-The stage's states, and the events that move a stage between them. Each
-state is read anew from the facts at each read, by the first row that
-holds; an arrow is what changes those facts.
+#### How a stage moves
+
+The diagram shows the stage's states, and the events that move a stage
+between them. Each state is read anew from the facts at each read, by the
+first row that holds; an arrow is what changes those facts.
 
 ```mermaid
 stateDiagram-v2
@@ -2738,20 +3122,27 @@ stateDiagram-v2
     blocked --> not_run: no stage it takes from is held back or blocked
 ```
 
-No launch moves a held-back or a blocked stage: neither ever runs while
-it is so. Only a prep in its engine frees it, once that engine takes what
-held it back. Its next step, the study's prep in another engine, makes
-that engine's own stages and leaves this one as it is
+No launch moves a held-back or a blocked stage: neither ever runs while it
+is so. Only a prep in its engine frees it, once that engine takes what held
+it back. Its next step, the study's prep in another engine, makes that
+engine's own stages and leaves this one as it is
 ([`workflow.md`](workflow.md) § 4).
 
-**A job**, `states/job.toml`. **A job's state comes from its stages'
+#### A job
+
+A job's table is `states/job.toml`. **A job's state comes from its stages'
 states, as the opened run folder holds them, and whether it goes, by its
-newest start and that start's end record (§ 5.1).** It is never stored.
-Only the records it rests on are: its start and end records, which
-`job.sh` writes, and its stages' runs. The opened run folder derives it
-from them each time it is asked, once in an invocation. So `job status`
-typed again, or the page's Refresh, reads them all anew
-([`api.md`](api.md) § 2.4).
+newest start and that start's end record or cut-off record (§ 5.1).**
+
+- It is never stored. Only the records it rests on are:
+  - its start and end records, which `job.sh` writes;
+  - its cut-off records, which the one test of a job going writes;
+  - its stages' runs.
+- The opened run folder derives it from them each time it is asked, once in
+  an invocation. So `job status` typed again, or the page's Refresh, reads
+  them all anew ([`api.md`](api.md) § 2.4).
+
+#### A job's open stages
 
 **A job's open stages** are those it can still run. Each is a stage of it
 that keeps row 4 below from holding, and is neither `held_back` nor
@@ -2761,32 +3152,66 @@ job's end and has not finished, or does not count and has no run.
 (§ 4.2). The job's state reads past them the same way. So a held-back
 stage never stops a launch of the stages that do not take from it.
 
-| # | when | state | allows — each its next step | `job launch` | its block shows |
+#### The job's table
+
+The table's rows follow, the first that holds giving the state:
+
+| # | when | state | allows | `job launch` | its block shows |
 |---|---|---|---|---|---|
-| 1 | a scheduler holds it, not started: its address names a job sent, the one test of a job going says it goes, and it has no start record of that launch. Not built yet (plan § 4, M4) | `queued` | `job status`, `job cancel <job folder>` | refused, `in-job` | *waiting* |
-| 2 | it goes, by the one test of a job going (§ 5.1): launched, its start record not written yet; or its newest start has no end record or cut-off record, and still goes, or, started on another host, may, its wall not passed | `running` | `job status`, `job cancel <job folder>` | refused, `in-job` | *running* |
-| 3 | every stage of it finished | `finished` | its next line (§ 1.2) | refused, `not-allowed`: nothing to run; `start` with `--cold` | *up to date* |
-| 4 | every stage of it that counts toward its end (§ 1.3, `job_end`) finished, and every stage that does not has a run that ended, one of them not finished. Not built yet (plan § 4, H) | `ended` — *every stage that counts finished; a validation's did not* | its next line (§ 1.2) | `start`, never offered as a next step ([`core.md`](core.md) § 7): it runs the stages that did not finish, every finished one kept; and `--cold` | *up to date* |
-| — | otherwise: it has an open stage | the state of its first open stage, in its order | that stage's | `start` where that state is `not_run` or `failed`; otherwise refused in its words: `waiting`, `not-prepared` | that stage's |
-| — | otherwise: every stage that keeps row 4 from holding is held back or blocked | the state of the first of them, in its order | that stage's | refused in its words: `held-back` | that stage's |
+| 1 | A scheduler holds it, not started. | `queued` | `job status`, `job cancel <job folder>` | refused, `in-job` | *waiting* |
+| 2 | It goes, by the one test of a job going (§ 5.1). | `running` | `job status`, `job cancel <job folder>` | refused, `in-job` | *running* |
+| 3 | Every stage of it finished. | `finished` | its next line (§ 1.2) | `start` with `--cold` alone | *up to date* |
+| 4 | Every stage that counts finished, every other ended, and one of those did not finish. | `ended` | its next line (§ 1.2) | `start`, never offered | *up to date* |
+| — | Otherwise, where it has an open stage. | the state of its first open stage, in its order | that stage's steps | `start` or refused, by that stage's state | that stage's |
+| — | Otherwise. | the state of its first held-back or blocked stage, in its order | that stage's steps | refused, `held-back` | that stage's |
+
+- **Row 1, `queued`**, is not built yet (plan § 4, M4). Its address names a
+  job sent, the one test of a job going says it goes, and it has no start
+  record of that launch.
+- **Row 2, `running`.** The test says it goes in three cases:
+  - it was launched, and its start record is not written yet;
+  - its newest start has neither its end record nor its cut-off record,
+    and still goes;
+  - it was started on another host, and may still go, its wall not passed.
+- **Row 3, `finished`.** A launch without `--cold` is refused,
+  `not-allowed`: there is nothing to run. Its launch with `--cold` is
+  allowed, and never offered as its next step: a stage prep refreshed
+  offers it (row 7 of the stage's table).
+- **Row 4, `ended`**, is not built yet (plan § 4, H). Its words are *every
+  stage that counts finished; a validation's did not*. It holds where every
+  stage of it that counts toward its end (§ 1.3, `job_end`) finished, and
+  every stage that does not has a run that ended, one of them not
+  finished. Its launch, `start`, is never offered as a next step
+  ([`core.md`](core.md) § 7). It runs the stages that did not finish, every
+  finished one kept. Its launch with `--cold` is allowed too.
+- **Past row 4, with an open stage.** Where its first open stage is
+  `not_run` or `failed`, the launch starts the job. `waiting` and `to_prep`
+  refuse it by their own codes, `waiting` and `not-prepared`. A state with
+  no refusal of its own, such as `running` for a newest run going outside
+  any job, refuses it with `not-allowed`, naming that state
+  ([`core.md`](core.md) § 7).
+- **Past row 4, with none.** Every stage that keeps row 4 from holding is
+  held back or blocked.
 
 A stage that does not count toward its job's end, a validation's, is not
 built yet (plan § 4, H). Where every stage that counts finished, one that
-failed leaves its job `ended`: the job ends with its next line, as a
-finished job does, and its failure is shown on its own card, whose next
-step, its job's launch, the job takes, running that stage alone. One that
-has no run, as when the study's validation card is turned on after the
-job finished and the study is prepared again, makes its job offer its
-launch, which runs it and keeps every finished stage.
+failed leaves its job `ended`. The job ends with its next line, as a
+finished job does, and the failure is shown on the stage's own card. That
+card's next step, its job's launch, runs that stage alone. One that has no
+run, as when the study's validation card is turned on after the job
+finished and the study is prepared again, makes its job offer its launch,
+which runs it and keeps every finished stage.
 
-So a job no longer going is never *running* itself, on any host, and no process
-is asked for it. It is `finished` where row 3 holds, `ended` where row 4
-holds, and otherwise in the state of its first open stage, or, where it
-has none, of its first held-back or blocked stage. A job is offered for
-launch only once what its first open stage waits on has finished.
-`job status DIR` shows a job's state in its words,
-and each stage's beside it, with each run's and the files each run left;
-or, for a stage folder, the stage's.
+So a job no longer going is never *running* itself, on any host, and no
+process is asked for it. It is `finished` where row 3 holds, `ended` where
+row 4 holds, and otherwise in the state of its first open stage. Where it
+has none, it is in the state of its first held-back or blocked stage. A job
+is offered for launch only once what its first open stage waits on has
+finished.
+
+`job status DIR` shows a job's state in its words, and each stage's beside
+it, with each run's and the files each run left. For a stage folder, it
+shows the stage's.
 
 How a job's state is read, row by row:
 
@@ -2800,19 +3225,23 @@ flowchart TD
     F -- no --> E{"every stage that counts finished,<br/>every one that does not has a run that ended,<br/>one of them not finished?<br/>row 4, not built yet"}
     E -- yes --> ENDED["ended<br/>launch runs what did not finish"]
     E -- no --> O{"has it an open stage?<br/>one that keeps row 4 from holding,<br/>neither held back nor blocked"}
-    O -- yes --> OPEN["the state of its first open stage<br/>not_run or failed: launch starts the job<br/>waiting or to_prep: launch refused in its words"]
+    O -- yes --> OPEN["the state of its first open stage<br/>not_run or failed: launch starts the job<br/>waiting or to_prep: launch refused in its words<br/>a state with no refusal of its own: refused, not-allowed"]
     O -- no --> HELD["the state of its first held-back or blocked stage<br/>launch refused, held-back"]
 ```
 
-The job's states, and the events that move a job between them. As a
-stage's, each is read anew from the facts at each read, by the table
-above; an arrow is what changes those facts. `to_prep`, `waiting`,
-`not_run` and `failed` are its first open stage's state, and `held_back`
-its first held-back or blocked stage's, as the table's last two rows say.
-Every prep writes the job again whole (§ 1.2): a job not going then reads
-what its stages now give, `to_prep`, `not_run`, `waiting` or `held_back`,
-or `finished` where nothing of it changed. The arrows below drawn from a
-prep are the moves a person meets most:
+#### How a job moves
+
+The diagram below shows the job's states, and the events that move a job
+between them. As a stage's, each is read anew from the facts at each read,
+by the table above; an arrow is what changes those facts.
+
+- `to_prep`, `waiting`, `not_run` and `failed` are its first open stage's
+  state, and `held_back` its first held-back or blocked stage's, as the
+  table's last two rows say.
+- Every prep writes the job again whole (§ 1.2). A job not going then reads
+  what its stages now give: `to_prep`, `not_run`, `waiting` or
+  `held_back`, or `finished` where nothing of it changed.
+- The arrows drawn from a prep are the moves a person meets most.
 
 ```mermaid
 stateDiagram-v2
@@ -2841,122 +3270,150 @@ Each of these states has its block word ([`web.md`](web.md) § 7.6),
 declared in each table's `[shows]`: *waiting*, *needs update*, *running*,
 *up to date*, *failed* or *needs attention*.
 
-### 5.6 A run of sets — the earlier tool's run of points
+### 5.6 A run of sets
 
 A solve that runs its case's loop the `femkit` way
-([`translation.md`](translation.md) § 7.2) has a request that names **sets**:
+([`translation.md`](translation.md) § 7.2) has a request that names
+**sets** ([ADR 0032](../decisions/0032-one-job-per-case.md)):
 
 - `sets` lists each set's name, in order. A set is named by its values, as
   a case's label names a case, for example `wavelength-650nm`.
 - Each set's input is in the stage folder's `sets/<name>/`, with its own
-  `parameters`, what was asked of it, which its check compares with what
-  the engine used, and its own `on_groups`, what its groups check holds to
-  the built geometry, that set's alone. So a set the check stops stops
-  alone ([`geometry.md`](geometry.md) § 5.1, item 4). `used`, holding every
-  set's values, is the solve's, once.
+  `parameters` and its own `on_groups`, that set's alone. `parameters` is
+  what was asked of it, which its check compares with what the engine
+  used. `on_groups` is what its groups check holds to the built geometry,
+  so a set the check stops stops alone
+  ([`geometry.md`](geometry.md) § 5.1, item 4).
+- `used`, holding every set's values, is the solve's, once.
 
-Such a run is still **one run**: one start, one run folder and one state.
-Its work is one engine run for each set. Each **set** is a folder of its
-own below the run's folder, `<run>/<name>/`. It holds its input and its
-records, as any run does (§§ 4, 5.1); the run's own script runs it. This is how the
-earlier tool's run of points holds its points.
+#### One run, a folder for each set
 
-The run writes its index, `sets.json`. It lists each set's name in order
-and, for a set taken over, the run it was computed in: the one record of a
-take-over. A set taken over twice names the run that computed it, never a
-run it was only copied through. It is declared in
-the catalogue (§ 1.1). The run runs each set's script in turn, as `job.sh`
-runs its stages (§ 4.2).
+Such a run is **one run**: one start, one run folder and one state. Its
+work is one engine run for each set. Each **set** is a folder of its own
+below the run's folder, `<run>/<name>/`. It holds its input and its
+records, as any run does (§§ 4, 5.1), and the run's own script runs it.
 
-The earlier tool's words are used, each in one sense. A set **ran** when
-its command exited 0 (`ended.json`); a set **taken over** ran. A set's
-state is one table, `set.toml` ([`core.md`](core.md) § 7), whose first
-row that holds gives it:
+The run writes its index, `sets.json`, which the catalogue declares
+(§ 1.1). It lists each set's name in order and, for a set taken over, the
+run it was computed in: the one record of a take-over. A set taken over
+twice names the run that computed it, never a run it was only copied
+through. The run runs each set's script in turn, as `job.sh` runs its
+stages (§ 4.2).
+
+#### A set's state
+
+Each word below is used in one sense. A set **ran** when its command
+exited 0 (`ended.json`), and a set **taken over** ran. A set's state is one
+table, `set.toml` ([`core.md`](core.md) § 7), whose first row that holds
+gives it:
 
 | # | word | when |
 |---|---|---|
-| 1 | **done** | it ran and its check passed, so `outputs.json` lists its outputs. For a solve, the check reads the set's own run-status record ([`translation.md`](translation.md) § 13.4) |
-| 2 | **failed** | its command did not exit 0, or it stopped before its end: a set that started and has not ended, in a run that is over (§ 5.2), stopped with its run |
-| 3 | **not done** | it ran to its end and its check did not pass |
-| 4 | **running** | it started and has not ended, and its run goes: it has `started.json` and no `ended.json` |
-| 5 | **not run** | otherwise: the run never started it, so it has no `started.json`. Once the run ended, it says *the run ended before it reached this set*. It is never *failed*, because it did not run |
+| 1 | **done** | It ran and its check passed. |
+| 2 | **failed** | Its command did not exit 0, or it stopped before its end. |
+| 3 | **not done** | It ran to its end and its check did not pass. |
+| 4 | **running** | It started and has not ended, and its run goes. |
+| 5 | **not run** | Otherwise: the run never started it. |
+
+- **Row 1.** Its check passed, so `outputs.json` lists its outputs. For a
+  solve, the check reads the set's own run-status record
+  ([`translation.md`](translation.md) § 13.4).
+- **Row 2.** A set that started and has not ended, in a run that is over
+  (§ 5.2), stopped with its run.
+- **Row 4.** It has `started.json` and no `ended.json`.
+- **Row 5.** It has no `started.json`. Once the run ended, it says *the run
+  ended before it reached this set*. It is never *failed*, because it did
+  not run.
+- **A set that did not converge is done, with a warning.** femkit says what
+  it detects and never refuses for the person: the engine's status reads
+  such a run finished, with a warning
+  ([`translation.md`](translation.md) § 13.8;
+  [ADR 0027](../decisions/0027-the-translation.md) decision 20).
 
 A set **short of done** is failed, not done or not run.
 
-So no set of a run that is over reads *running*: a set the run was in when
+So no set of a run that is over reads *running*. A set the run was in when
 `job cancel`, a wall or a lost node stopped it reads *failed*, and the sets
 it never reached read *not run*. The run's own program of sets, `sets.py`,
 reads its own sets as the run goes, and an earlier run's only for those
-done, which it takes over; so it reads no run over.
+done, which it takes over, so it reads no run over.
+
+#### What the run does with its sets
 
 - **Sets take nothing from each other.** No set starts from another's
   files. So the run goes past a set that is short of done to the next one,
-  and no set waits on another. The earlier tool's rounds, chains and
-  planned points have no use here; every set stands alone.
+  and no set waits on another. Every set stands alone.
 - **The run's state** is read by the same rule as every run's
   (`femkit/data/states/run.toml`). The run writes its own `ended.json` and
   `checked.json` from its sets.
   - The run exits 0, and its check passes, once every set is done.
   - Otherwise its check, `set-short`, names the first set that is short of
-    done, in order, by its word and the reason, for example *wavelength-650nm:
-    failed -- exit 1*. Where more than one set is short of done, it adds
-    *k of N sets short of done*.
+    done, in order, by its word and the reason, for example
+    *wavelength-650nm: failed -- exit 1*. Where more than one set is short
+    of done, it adds *k of N sets short of done*.
 - **The count** is shown wherever the run is shown: `job status`,
   `study flow` and `case show`. For example: *7 of 12 sets done, 3 taken
-  over, 1 failed, 2 not run, 1 not done*. Each word is said only where
-  there are sets with it.
+  over, 1 failed, 1 not done, 3 not run*. The sets done are always
+  counted, and those taken over are among them. Each other word is said
+  only where there are sets with it.
 - **The wall** is the job's, and every set is told it (§ 4, block 9). The
   study's table states what one set needs, and the job asks it once for
-  each set (§ 1.2); this is the earlier tool's `each`.
+  each set (§ 1.2;
+  [ADR 0032](../decisions/0032-one-job-per-case.md) decision 9).
 - **Launching again** a job whose solve's run is not finished, because it
   stopped at its wall or a set is short of done, opens a new run of it.
   - The new run **takes over** each set that is done in the newest run. It
-    copies the set whole; `sets.json` names the run that computed it.
+    copies the set whole, and `sets.json` names the run that computed it.
+  - The run takes over as it starts, never the launch, because `bash job.sh`
+    runs with no femkit
+    ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+    decision 4).
   - The run then runs the rest.
-  - With `--cold`, given to `job launch` or to `bash job.sh`, every set runs
-    anew.
+  - With `--cold`, given to `job launch` or to `bash job.sh`, every set
+    runs anew.
 - **What takes from a run of sets** takes from a finished run, with every
   set done, as from any run (§ 4.1). The read gives one standard form for
-  each set; the observe stage keeps one store, each observable over the
+  each set, and the observe stage keeps one store, each observable over the
   loop's dimensions.
 
-Where it departs from the earlier tool:
-
-- **The run takes over, not the launch.** The earlier tool's launch plans
-  which points to take over. Here the run does it as it starts, because
-  `bash job.sh` runs with no femkit.
-- **A set that did not converge is done, with a warning.** The earlier
-  tool counts it not done. femkit says what it detects and never refuses
-  for the person: the engine's status reads such a run finished, with a
-  warning ([`translation.md`](translation.md) § 13.8).
+#### A loop the engine runs
 
 A solve whose engine loops by itself (`engine`) is one engine run, never a
-run of sets. Its request names its sets as a run of sets' does, and says
-so, `loop = "engine"`; its run starts the engine once, and the engine
-writes each set's files in the set's folder below the run's. Its input
-lies in the stage folder once, every set in it, with one `on_groups`
-holding every set's, which its groups check reads once
-([`geometry.md`](geometry.md) § 5.1, item 4); each set's own
-`parameters` lies in `sets/<name>/`, as a run of sets' does. Its check
-runs once, handed each set's outputs below the set's folder. Each set's
-state is read by `set.toml`'s rows, so it is said in the same words:
+run of sets. Which engine's route loops by itself is
+[`definitions.md`](definitions.md) § 4's.
 
-- from that set's run-status record, in its folder, which the run's check
-  writes ([`translation.md`](translation.md) § 13.4): done where it reads and
-  does not say the set failed, failed where it says it failed or does not read;
-- where the check has not written it, as the run still goes or stopped
-  before its check, from the set's messages, through the parser's reading
-  pass, `progress`, the request's `parser`'s (§ 2): done where they reached
-  their end without an error, failed where they hold an error or do not
-  read, running where they are there and the run goes, failed where they
-  are there and the run is over;
-- not run where neither is there.
+- **Its request** names its sets as a run of sets' does, and says so,
+  `loop = "engine"`.
+- **Its run** starts the engine once, and the engine writes each set's
+  files in the set's folder below the run's.
+- **Its input** lies in the stage folder once, every set in it, with one
+  `on_groups` holding every set's, which its groups check reads once
+  ([`geometry.md`](geometry.md) § 5.1, item 4). Each set's own
+  `parameters` lies in `sets/<name>/`, as a run of sets' does.
+- **Its check** runs once, handed each set's outputs below the set's
+  folder.
+
+Each set's state is read by `set.toml`'s rows, so it is said in the same
+words. It is read from the first of these that is there:
+
+- **That set's run-status record**, in its folder, which the run's check
+  writes ([`translation.md`](translation.md) § 13.4):
+  - done where it reads and does not say the set failed;
+  - failed where it says the set failed, or does not read.
+- **The set's messages**, where the check has not written that record, as
+  the run still goes or stopped before its check. They are read through
+  the parser's reading pass, `progress`, the request's `parser`'s (§ 2):
+  - done where they reached their end without an error;
+  - failed where they hold an error, or do not read;
+  - running where they are there and the run goes;
+  - failed where they are there and the run is over.
+
+Where neither is there, the set is not run.
 
 So a set the engine finished reads done before the run's check, which then
-holds it to its outputs: failed where it did not write one. The run's check names
-the first set short of done in the same words. Launching it again runs
-every set. Which engine's route says which is
-[`definitions.md`](definitions.md) § 4's.
+holds it to its outputs: failed where it did not write one. The run's check
+names the first set short of done in the same words. Launching it again
+runs every set.
 
 ## 6. Rules
 

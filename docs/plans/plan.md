@@ -388,7 +388,16 @@ has not given yet; such an item is built only after it.
         from `FEMKIT_JOB_STARTED` (`jobs.md` § 4, block 9);
       - where a solve is, and the wall's warning, read by every reader from
         the monitor's record, `progress.json`, never by a reader of the
-        run's log of its own (`jobs.md` § 4.3).
+        run's log of its own (`jobs.md` § 4.3);
+      - a job's start on another host, which cannot be asked from here,
+        holding what a job going holds until its start plus its stated wall
+        has passed, and ended on every host after that moment: a start
+        killed outright, which writes no end of its own, never holds its
+        folder for ever, and a prep or a rename on another node waits for
+        it as long as it may run by that wall (`jobs.md` § 5.1, rule 4);
+      - the sets of a run of sets taking nothing from each other, so the
+        run goes past a set short of done to the next one, and no set waits
+        on another (`jobs.md` § 5.6).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.
@@ -1103,6 +1112,13 @@ and the build goes by it, each module's tests first.
   whose share of the job's cores and GPUs sits idle while it runs
   (`jobs.md` § 1.2): prep's fit holds the job's request to the machine's
   record alone, and names no stage.
+- **A run's outputs among its own writes** (`jobs.md` § 5.2, rule 5): the
+  catalogue marks them `own`, but the reader of one run looks only at the
+  files the catalogue names by name. While the monitor runs, its
+  `util.csv`, written at least every 300 seconds, keeps rule 5 from
+  holding for a wall of 300 seconds or more. So a person meets it with a
+  shorter wall, or a run whose monitor stopped: such a run, writing only
+  its outputs, reads `failed` while it still writes.
 - **Left by the jobs layer**: the monitor inside a scheduler's job,
   tested; `Resources.wall`'s help and the templates' comment saying what
   `jobs.md` says of a wall; the GPU query of the probe, the run script and
@@ -1316,7 +1332,7 @@ split where its queues differ.
 - Prep showing, with the scheduler's targets, an environment built for
   another platform than a partition's nodes (`jobs.md` § 3, step 4).
 - A run's start record naming where the scheduler writes the job's error
-  file, as ADR 0037 decision 6 holds (`jobs.md` § 4, block 3).
+  file, as ADR 0037 decision 6 holds (`jobs.md` § 5.1).
 - A proof is per machine (`models.md` § 6.3): another machine's proofs are
   those its record carries, beside its environments' fingerprints.
 - Each engine told its wall through its own channel, with a slack, as the

@@ -1744,7 +1744,8 @@ ID, with:
 - its record, what it is made from (§ 4), since no folder holds it. So
   `case show` joins it to its case as it joins every stage;
 - for a solve, the other engines that can solve its case
-  ([`jobs.md`](jobs.md) § 5.5, row 1), which its next steps offer.
+  ([`jobs.md`](jobs.md) § 5.5, *A held-back stage's next steps*), which
+  its next steps offer.
 
 It is written and read so:
 
