@@ -427,9 +427,10 @@ class JobLaunch:
                     issues=list(l.warnings))
 
     def observe(self, req: LaunchRequest, ctx: Context) -> dict:
-        """The job's folder and its stages' folders, as they are now."""
-        job_folder = Path(req.job).resolve()
-        held = folder.of(ctx, job_folder).job(job_folder).facts
+        """The job's folder and its stages' folders, as they are now: a folder with no job's request
+        refused first, as the plan would refuse it."""
+        job_folder, _, rf = launch.requested(ctx, req.job)
+        held = rf.job(job_folder).facts
         return {"folders": _basis(ctx, [job_folder, *(s.facts.folder for s in held.stages)])}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> LaunchOutcome:

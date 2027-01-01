@@ -1012,6 +1012,7 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
 
 @pytest.mark.parametrize("case, refusal", [
     ("no-request", (UsageError, "no-request")),
+    ("jobs-folder", (UsageError, "no-request")),
     ("in-job", (Refused, "in-job")),
     ("not-allowed", (Refused, "not-allowed")),
     ("waiting", (Refused, "waiting")),
@@ -1021,12 +1022,12 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
     ("from-not-taken", (UsageError, "from-not-taken")),
 ])
 def test_launch_refuses_what_its_table_names_and_opens_no_run(laplace, here, case, refusal):
-    """Fails if a launch opens a run where its job's table refuses it, each in its own words: no job
-    folder there — a stage's folder among them; a job going; one every stage of which finished; one
-    whose first open stage waits on another job's; one whose every stage not finished is held back or
-    blocked — prepped in NGSolve, its solve held back, every stage before it finished; another
-    machine's; a wall in a scheduler's two-part spelling; `--from` naming no run of a stage the job
-    takes from."""
+    """Fails if a launch opens a run, or fails rather than refusing, where its job's table refuses it,
+    each in its own words: no job folder there — the run folder's `jobs/` folder, or a stage's folder;
+    a job going; one every stage of which finished; one whose first open stage waits on another job's;
+    one whose every stage not finished is held back or blocked — prepped in NGSolve, its solve held
+    back, every stage before it finished; another machine's; a wall in a scheduler's two-part
+    spelling; `--from` naming no run of a stage the job takes from."""
     if case == "held-back":
         kit.iterative(laplace)
     engine = "ngsolve" if case == "held-back" else ENGINE
@@ -1035,6 +1036,8 @@ def test_launch_refuses_what_its_table_names_and_opens_no_run(laplace, here, cas
     target, more = geometry, {}
     if case == "no-request":
         target = stage_folders(geometry)[0]
+    elif case == "jobs-folder":                          # holds job folders, and no job.toml
+        target = geometry.parent
     elif case == "in-job":
         kit.job_going(geometry)
     elif case == "not-allowed":
